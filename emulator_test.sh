@@ -11,21 +11,28 @@ SIZE=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: //p' | tail -1)
 W=${SIZE%x*}; H=${SIZE#*x}
 echo "SCREEN ${W}x${H}"
 TABY=$((H-30))
+CHIPY=$((H*18/100))
 adb exec-out screencap -p > shots/01_news.png
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb pull /sdcard/ui.xml shots/ui_news.xml >/dev/null 2>&1
-# layout is RTL: news tab is on the right, matches in the middle, standings on the left
+# world news chip sits in the middle of the chip row
+adb shell input tap $((W*68/100)) $CHIPY
+sleep 9
+adb exec-out screencap -p > shots/02_world.png
+adb shell input tap $((W*88/100)) $CHIPY
+sleep 3
+# layout is RTL: matches tab in the middle, standings on the left, news on the right
 adb shell input tap $((W/2)) $TABY
 sleep 9
-adb exec-out screencap -p > shots/02_matches.png
+adb exec-out screencap -p > shots/03_matches.png
 adb shell input tap $((W/6)) $TABY
 sleep 9
-adb exec-out screencap -p > shots/03_standings.png
+adb exec-out screencap -p > shots/04_standings.png
 adb shell input tap $((W*5/6)) $TABY
 sleep 5
 adb shell input tap $((W/2)) $((H*35/100))
 sleep 14
-adb exec-out screencap -p > shots/04_article.png
+adb exec-out screencap -p > shots/05_article.png
 adb shell input keyevent KEYCODE_BACK
 sleep 2
 adb logcat -d -s AndroidRuntime:E > shots/logcat.txt 2>/dev/null || true
