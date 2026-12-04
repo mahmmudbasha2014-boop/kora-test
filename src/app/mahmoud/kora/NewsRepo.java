@@ -23,7 +23,12 @@ public class NewsRepo {
     private static List<Models.NewsItem> worldCache;
     private static long worldAt;
 
-    private static final String LOCAL_Q = "\u0627\u0644\u0623\u0647\u0644\u064a OR \u0627\u0644\u0632\u0645\u0627\u0644\u0643 OR \u0627\u0644\u062f\u0648\u0631\u064a \u0627\u0644\u0645\u0635\u0631\u064a OR \u0645\u0646\u062a\u062e\u0628 \u0645\u0635\u0631";
+    private static final String[] LOCAL_QUERIES = {
+            "\"\u0627\u0644\u0623\u0647\u0644\u064a\" \u0643\u0631\u0629 \u0627\u0644\u0642\u062f\u0645",
+            "\"\u0627\u0644\u0632\u0645\u0627\u0644\u0643\" \u0643\u0631\u0629 \u0627\u0644\u0642\u062f\u0645",
+            "\"\u0627\u0644\u062f\u0648\u0631\u064a \u0627\u0644\u0645\u0635\u0631\u064a\"",
+            "\"\u0645\u0646\u062a\u062e\u0628 \u0645\u0635\u0631\" \u0643\u0631\u0629 \u0627\u0644\u0642\u062f\u0645"
+    };
 
     public static List<Models.NewsItem> local(boolean force) throws Exception {
         if (!force && localCache != null && System.currentTimeMillis() - localAt < 5 * 60 * 1000L) {
@@ -38,16 +43,19 @@ public class NewsRepo {
         } catch (Exception e) {
             android.util.Log.e("Kora", "youm7 fail " + e);
         }
-        try {
-            String xml = Net.get(gnews(LOCAL_Q));
-            List<Models.NewsItem> g = parse(xml, false);
-            for (Models.NewsItem it : g) it.local = true;
-            android.util.Log.d("Kora", "gnews-local items=" + g.size());
-            out.addAll(g);
-        } catch (Exception e) {
-            android.util.Log.e("Kora", "gnews-local fail " + e);
+        for (String q : LOCAL_QUERIES) {
+            try {
+                String xml = Net.get(gnews(q));
+                List<Models.NewsItem> g = parse(xml, false);
+                for (Models.NewsItem it : g) it.local = true;
+                android.util.Log.d("Kora", "gnews-local items=" + g.size() + " q=" + q);
+                out.addAll(g);
+            } catch (Exception e) {
+                android.util.Log.e("Kora", "gnews-local fail " + e);
+            }
         }
         out = clean(out);
+        if (out.size() > 150) out = new ArrayList<Models.NewsItem>(out.subList(0, 150));
         if (out.isEmpty()) throw new Exception("no local news");
         localCache = out;
         localAt = System.currentTimeMillis();

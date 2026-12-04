@@ -87,7 +87,9 @@ public class StandingsRepo {
         t.leagueId = 233;
         t.leagueName = Teams.leagueName(233);
         String page = wikiPage();
-        String body = Net.get(WIKI + URLEncoder.encode(page, "UTF-8"));
+        Map<String, String> h = new HashMap<String, String>();
+        h.put("User-Agent", "KoraApp/1.0 (personal Android football reader; mahmmudbasha2014@gmail.com)");
+        String body = Net.get(WIKI + URLEncoder.encode(page, "UTF-8"), h);
         JSONObject root = new JSONObject(body);
         JSONObject parse = root.optJSONObject("parse");
         if (parse == null) throw new RuntimeException("no page");

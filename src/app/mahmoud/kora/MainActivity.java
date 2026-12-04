@@ -45,6 +45,8 @@ public class MainActivity extends Activity {
 
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        java.net.CookieManager cm = new java.net.CookieManager();
+        java.net.CookieHandler.setDefault(cm);
         setContentView(R.layout.activity_main);
         ImgLoader.init(this);
         content = (FrameLayout) findViewById(R.id.content);
