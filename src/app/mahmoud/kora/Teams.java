@@ -214,6 +214,24 @@ public class Teams {
         AR.put("Liverpool", "ليفربول");
         AR.put("Arsenal", "آرسنال");
         AR.put("Chelsea", "تشيلسي");
+        AR.put("Modern Sport", "مودرن سبورت");
+        AR.put("Modern Future", "مودرن فيوتشر");
+        AR.put("Pyramids FC", "بيراميدز");
+        AR.put("Al Ahly SC", "الأهلي");
+        AR.put("Zamalek SC", "الزمالك");
+        AR.put("National Bank of Egypt", "البنك الأهلي");
+        AR.put("Bank Al Ahly", "البنك الأهلي");
+        AR.put("El Dakhleya", "الداخلية");
+        AR.put("Aswan", "أسوان");
+        AR.put("Haras El Hodood", "حرس الحدود");
+        AR.put("Pharco", "فاركو");
+        AR.put("ZED", "زد");
+        AR.put("Petrojet", "بتروجت");
+        AR.put("Baladeyet El Mahalla", "بلدية المحلة");
+        AR.put("AS Roma", "روما");
+        AR.put("SC Paderborn 07", "بادربورن");
+        AR.put("Borussia Mönchengladbach", "بوروسيا مونشنغلادباخ");
+        AR.put("1. FC Koln", "كولن");
     }
 
     public static String ar(String en) {
@@ -226,6 +244,13 @@ public class Teams {
         String plain = java.text.Normalizer.normalize(en, java.text.Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "").replace('-', ' ').replaceAll("\\s+", " ").trim();
         v = AR.get(plain);
+        if (v != null) return v;
+        // "AS Roma" -> "Roma", "SC Paderborn 07" -> "Paderborn", "1. FC Koln" -> "Koln"
+        String shortName = plain
+                .replaceAll("^(AS|SC|AC|AFC|FC|CF|SV|VfB|VfL|RC|CD|UD|RCD|SSC|SS|US|1\\.)\\s+", "")
+                .replaceAll("\\s+(FC|SC|CF|AC|07|04|05|09|1899|1900)$", "")
+                .trim();
+        v = AR.get(shortName);
         return v != null ? v : en;
     }
 
