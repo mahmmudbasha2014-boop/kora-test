@@ -1,0 +1,467 @@
+package app.mahmoud.kora;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.DialogInterface;
+import android.content.Intent;
+import android.graphics.Typeface;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
+import android.widget.HorizontalScrollView;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/** Three tabs: news, matches, league tables. */
+public class MainActivity extends Activity {
+
+    private final ExecutorService pool = Executors.newFixedThreadPool(3);
+    private final Handler ui = new Handler(Looper.getMainLooper());
+
+    private LinearLayout content;
+    private TextView favChip;
+    private View[] tabs = new View[3];
+    private TextView[] tabTexts = new TextView[3];
+    private View[] tabDots = new View[3];
+
+    private NewsPage newsPage;
+    private MatchesPage matchesPage;
+    private StandingsPage standingsPage;
+    private int current = 0;
+
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        setContentView(R.layout.activity_main);
+        ImgLoader.init(this);
+        content = (LinearLayout) findViewById(R.id.content);
+        favChip = (TextView) findViewById(R.id.favChip);
+        favChip.setText(Store.favouriteLabel(this));
+        favChip.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                pickFavourites();
+            }
+        });
+
+        tabs[0] = findViewById(R.id.tab0);
+        tabs[1] = findViewById(R.id.tab1);
+        tabs[2] = findViewById(R.id.tab2);
+        tabTexts[0] = (TextView) findViewById(R.id.tab0t);
+        tabTexts[1] = (TextView) findViewById(R.id.tab1t);
+        tabTexts[2] = (TextView) findViewById(R.id.tab2t);
+        tabDots[0] = findViewById(R.id.tab0d);
+        tabDots[1] = findViewById(R.id.tab1d);
+        tabDots[2] = findViewById(R.id.tab2d);
+
+        for (int i = 0; i < 3; i++) {
+            final int idx = i;
+            tabs[i].setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    show(idx);
+                }
+            });
+        }
+
+        newsPage = new NewsPage();
+        matchesPage = new MatchesPage();
+        standingsPage = new StandingsPage();
+        show(0);
+    }
+
+    private void show(int idx) {
+        current = idx;
+        content.removeAllViews();
+        View page = idx == 0 ? newsPage.root : idx == 1 ? matchesPage.root : standingsPage.root;
+        content.addView(page, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
+        for (int i = 0; i < 3; i++) {
+            boolean on = i == idx;
+            tabTexts[i].setTextColor(getResources().getColor(on ? R.color.accent : R.color.textDim));
+            tabTexts[i].setTypeface(null, on ? Typeface.BOLD : Typeface.NORMAL);
+            tabDots[i].setVisibility(on ? View.VISIBLE : View.INVISIBLE);
+        }
+        if (idx == 0) newsPage.loadIfNeeded();
+        if (idx == 1) matchesPage.loadIfNeeded();
+        if (idx == 2) standingsPage.loadIfNeeded();
+    }
+
+    protected void onResume() {
+        super.onResume();
+        matchesPage.startTicker();
+    }
+
+    protected void onPause() {
+        super.onPause();
+        matchesPage.stopTicker();
+    }
+
+    private void pickFavourites() {
+        final String[] labels = new String[Teams.FAVOURITES.length];
+        final boolean[] checked = new boolean[Teams.FAVOURITES.length];
+        Set<String> favs = Store.favourites(this);
+        for (int i = 0; i < Teams.FAVOURITES.length; i++) {
+            labels[i] = Teams.FAVOURITES[i][1];
+            checked[i] = favs.contains(Teams.FAVOURITES[i][0]);
+        }
+        new AlertDialog.Builder(this)
+                .setTitle("اختار فريقك المفضل")
+                .setMultiChoiceItems(labels, checked, new DialogInterface.OnMultiChoiceClickListener() {
+                    public void onClick(DialogInterface d, int which, boolean isChecked) {
+                        checked[which] = isChecked;
+                    }
+                })
+                .setPositiveButton("تم", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        Set<String> out = new LinkedHashSet<String>();
+                        for (int i = 0; i < checked.length; i++) {
+                            if (checked[i]) out.add(Teams.FAVOURITES[i][0]);
+                        }
+                        Store.setFavourites(MainActivity.this, out);
+                        favChip.setText(Store.favouriteLabel(MainActivity.this));
+                        newsPage.reload();
+                        matchesPage.reload();
+                        standingsPage.reload();
+                    }
+                })
+                .setNegativeButton("إلغاء", null)
+                .show();
+    }
+
+    private TextView status(String text) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextColor(getResources().getColor(R.color.textDim));
+        t.setTextSize(12);
+        t.setPadding(Ui.dp(this, 16), Ui.dp(this, 8), Ui.dp(this, 16), Ui.dp(this, 8));
+        return t;
+    }
+
+    private LinearLayout chipRow() {
+        LinearLayout bar = new LinearLayout(this);
+        bar.setOrientation(LinearLayout.HORIZONTAL);
+        bar.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 4));
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+        return bar;
+    }
+
+    private TextView makeChip(String label) {
+        TextView t = Ui.chip(this, label);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMarginEnd(Ui.dp(this, 8));
+        t.setLayoutParams(lp);
+        return t;
+    }
+
+    private void openArticle(Models.NewsItem it) {
+        Intent i = new Intent(this, ArticleActivity.class);
+        i.putExtra("url", it.link);
+        i.putExtra("source", it.source);
+        startActivity(i);
+    }
+
+    // ---------------------------------------------------------------- news
+
+    private class NewsPage {
+        final LinearLayout root = new LinearLayout(MainActivity.this);
+        final TextView status;
+        final ListView list;
+        final TextView chipLocal, chipWorld, chipFav;
+        int mode = 0;
+        long lastLoad = 0;
+        boolean loaded = false;
+
+        NewsPage() {
+            root.setOrientation(LinearLayout.VERTICAL);
+            HorizontalScrollView hs = new HorizontalScrollView(MainActivity.this);
+            hs.setHorizontalScrollBarEnabled(false);
+            LinearLayout bar = chipRow();
+            chipLocal = makeChip("محلي");
+            chipWorld = makeChip("عالمي");
+            chipFav = makeChip("فريقي ★");
+            bar.addView(chipLocal);
+            bar.addView(chipWorld);
+            bar.addView(chipFav);
+            hs.addView(bar);
+            root.addView(hs);
+
+            status = status("جارٍ تحميل الأخبار...");
+            root.addView(status);
+
+            list = new ListView(MainActivity.this);
+            list.setDivider(null);
+            list.setPadding(0, Ui.dp(MainActivity.this, 4), 0, Ui.dp(MainActivity.this, 10));
+            list.setClipToPadding(false);
+            root.addView(list, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+            View.OnClickListener chipClick = new View.OnClickListener() {
+                public void onClick(View v) {
+                    if (v == chipLocal) mode = 0;
+                    else if (v == chipWorld) mode = 1;
+                    else mode = 2;
+                    paint();
+                    reload();
+                }
+            };
+            chipLocal.setOnClickListener(chipClick);
+            chipWorld.setOnClickListener(chipClick);
+            chipFav.setOnClickListener(chipClick);
+            paint();
+        }
+
+        void paint() {
+            Ui.chipState(chipLocal, mode == 0);
+            Ui.chipState(chipWorld, mode == 1);
+            Ui.chipState(chipFav, mode == 2);
+        }
+
+        void loadIfNeeded() {
+            if (!loaded || System.currentTimeMillis() - lastLoad > 5 * 60 * 1000L) reload();
+        }
+
+        void reload() {
+            loaded = true;
+            lastLoad = System.currentTimeMillis();
+            status.setText("جارٍ تحميل الأخبار...");
+            final int m = mode;
+            pool.execute(new Runnable() {
+                public void run() {
+                    try {
+                        List<Models.NewsItem> items = m == 1 ? NewsRepo.world(true) : NewsRepo.local(true);
+                        final List<Models.NewsItem> filtered = new ArrayList<Models.NewsItem>();
+                        if (m == 2) {
+                            Set<String> favs = Store.favourites(MainActivity.this);
+                            List<String> keys = new ArrayList<String>();
+                            for (String f : favs) keys.addAll(Teams.newsKeywords(f));
+                            for (Models.NewsItem it : items) {
+                                for (String k : keys) {
+                                    if (it.title.contains(k)) {
+                                        filtered.add(it);
+                                        break;
+                                    }
+                                }
+                            }
+                        } else {
+                            filtered.addAll(items);
+                        }
+                        ui.post(new Runnable() {
+                            public void run() {
+                                list.setAdapter(new NewsAdapter(MainActivity.this, filtered, new View.OnClickListener() {
+                                    public void onClick(View v) {
+                                        openArticle((Models.NewsItem) v.getTag());
+                                    }
+                                }));
+                                if (filtered.isEmpty()) {
+                                    status.setText(m == 2 ? "مفيش أخبار عن فريقك دلوقتي. جرّب تحديث أو غيّر الفريق." : "مفيش أخبار حالياً، جرّب تحديث.");
+                                } else {
+                                    status.setText(filtered.size() + " خبر • آخر تحديث " + Ui.time(System.currentTimeMillis()));
+                                }
+                            }
+                        });
+                    } catch (final Exception e) {
+                        ui.post(new Runnable() {
+                            public void run() {
+                                status.setText("مشكلة في تحميل الأخبار. اتأكد من الإنترنت وجرّب تحديث.");
+                            }
+                        });
+                    }
+                }
+            });
+        }
+    }
+
+    // ------------------------------------------------------------- matches
+
+    private class MatchesPage {
+        final LinearLayout root = new LinearLayout(MainActivity.this);
+        final TextView status;
+        final ListView list;
+        final TextView c0, c1, c2;
+        int day = 0;
+        long lastLoad = 0;
+        boolean loaded = false;
+        final Runnable tick = new Runnable() {
+            public void run() {
+                if (day == 0) reload();
+                ui.postDelayed(this, 60000);
+            }
+        };
+
+        MatchesPage() {
+            root.setOrientation(LinearLayout.VERTICAL);
+            HorizontalScrollView hs = new HorizontalScrollView(MainActivity.this);
+            hs.setHorizontalScrollBarEnabled(false);
+            LinearLayout bar = chipRow();
+            c0 = makeChip("أمس");
+            c1 = makeChip("اليوم");
+            c2 = makeChip("غدًا");
+            bar.addView(c0);
+            bar.addView(c1);
+            bar.addView(c2);
+            hs.addView(bar);
+            root.addView(hs);
+
+            status = status("جارٍ تحميل المباريات...");
+            root.addView(status);
+
+            list = new ListView(MainActivity.this);
+            list.setDivider(null);
+            list.setPadding(0, Ui.dp(MainActivity.this, 2), 0, Ui.dp(MainActivity.this, 10));
+            list.setClipToPadding(false);
+            root.addView(list, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+
+            View.OnClickListener click = new View.OnClickListener() {
+                public void onClick(View v) {
+                    day = v == c0 ? -1 : v == c1 ? 0 : 1;
+                    paint();
+                    reload();
+                }
+            };
+            c0.setOnClickListener(click);
+            c1.setOnClickListener(click);
+            c2.setOnClickListener(click);
+            paint();
+        }
+
+        void paint() {
+            Ui.chipState(c0, day == -1);
+            Ui.chipState(c1, day == 0);
+            Ui.chipState(c2, day == 1);
+        }
+
+        void loadIfNeeded() {
+            if (!loaded || System.currentTimeMillis() - lastLoad > 3 * 60 * 1000L) reload();
+        }
+
+        void startTicker() {
+            ui.removeCallbacks(tick);
+            ui.postDelayed(tick, 60000);
+        }
+
+        void stopTicker() {
+            ui.removeCallbacks(tick);
+        }
+
+        void reload() {
+            loaded = true;
+            lastLoad = System.currentTimeMillis();
+            final int d = day;
+            status.setText("جارٍ تحميل المباريات...");
+            pool.execute(new Runnable() {
+                public void run() {
+                    try {
+                        final List<Models.MatchItem> items = MatchRepo.matches(MatchRepo.day(d), true);
+                        ui.post(new Runnable() {
+                            public void run() {
+                                list.setAdapter(new MatchAdapter(MainActivity.this, items, true));
+                                String label = d == -1 ? "أمس" : d == 0 ? "النهاردة" : "بكرة";
+                                status.setText(items.isEmpty()
+                                        ? "مفيش مباريات في الدوري المصري والدوريات الكبيرة " + label + "."
+                                        : items.size() + " مباراة " + label + " • بتوقيت القاهرة");
+                            }
+                        });
+                    } catch (final Exception e) {
+                        ui.post(new Runnable() {
+                            public void run() {
+                                status.setText("مشكلة في تحميل المباريات. جرّب تحديث.");
+                            }
+                        });
+                    }
+                }
+            });
+        }
+    }
+
+    // ------------------------------------------------------------ standings
+
+    private class StandingsPage {
+        final LinearLayout root = new LinearLayout(MainActivity.this);
+        final TextView status;
+        final ListView list;
+        final List<TextView> chips = new ArrayList<TextView>();
+        int league = 233;
+        long lastLoad = 0;
+        boolean loaded = false;
+
+        StandingsPage() {
+            root.setOrientation(LinearLayout.VERTICAL);
+            HorizontalScrollView hs = new HorizontalScrollView(MainActivity.this);
+            hs.setHorizontalScrollBarEnabled(false);
+            LinearLayout bar = chipRow();
+            for (int i = 0; i < Teams.LEAGUE_IDS.length; i++) {
+                final int id = Teams.LEAGUE_IDS[i];
+                TextView chip = makeChip(Teams.LEAGUE_AR[i]);
+                chip.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        league = id;
+                        paint();
+                        reload();
+                    }
+                });
+                chips.add(chip);
+                bar.addView(chip);
+            }
+            hs.addView(bar);
+            root.addView(hs);
+
+            status = status("جارٍ تحميل الترتيب...");
+            root.addView(status);
+
+            list = new ListView(MainActivity.this);
+            list.setDivider(null);
+            root.addView(list, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
+            paint();
+        }
+
+        void paint() {
+            for (int i = 0; i < chips.size(); i++) {
+                Ui.chipState(chips.get(i), Teams.LEAGUE_IDS[i] == league);
+            }
+        }
+
+        void loadIfNeeded() {
+            if (!loaded || System.currentTimeMillis() - lastLoad > 30 * 60 * 1000L) reload();
+        }
+
+        void reload() {
+            loaded = true;
+            lastLoad = System.currentTimeMillis();
+            final int id = league;
+            status.setText("جارٍ تحميل الترتيب...");
+            pool.execute(new Runnable() {
+                public void run() {
+                    try {
+                        final Models.LeagueTable t = StandingsRepo.table(id, true);
+                        ui.post(new Runnable() {
+                            public void run() {
+                                list.setAdapter(new StandingsAdapter(MainActivity.this, t));
+                                status.setText(t.note.length() > 0 ? t.note : t.leagueName + " • " + t.rows.size() + " فريق");
+                            }
+                        });
+                    } catch (final Exception e) {
+                        ui.post(new Runnable() {
+                            public void run() {
+                                status.setText("الترتيب مش متاح دلوقتي. جرّب تاني بعد شوية.");
+                            }
+                        });
+                    }
+                }
+            });
+        }
+    }
+}

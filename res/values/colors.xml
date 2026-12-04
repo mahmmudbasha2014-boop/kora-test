@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#120A20</color>
+    <color name="surface">#1D1132</color>
+    <color name="surface2">#291845</color>
+    <color name="primary">#8B5CF6</color>
+    <color name="primaryDim">#5B2FA8</color>
+    <color name="accent">#C4B5FD</color>
+    <color name="text">#F4EFFF</color>
+    <color name="textDim">#B6A6D3</color>
+    <color name="live">#FF4D6D</color>
+    <color name="win">#4ADE80</color>
+    <color name="divider">#3A2560</color>
+</resources>

@@ -1,0 +1,150 @@
+package app.mahmoud.kora;
+
+import android.content.Context;
+import android.graphics.Typeface;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.BaseAdapter;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Matches grouped by league: header rows + match rows. */
+public class MatchAdapter extends BaseAdapter {
+
+    private static final int TYPE_HEADER = 0;
+    private static final int TYPE_MATCH = 1;
+
+    private final Context c;
+    private final List<Object> rows = new ArrayList<Object>();
+
+    public MatchAdapter(Context c, List<Models.MatchItem> items, boolean favouriteFirst) {
+        this.c = c;
+        String last = null;
+        for (Models.MatchItem m : items) {
+            if (!m.leagueName.equals(last)) {
+                rows.add(m.leagueName);
+                last = m.leagueName;
+            }
+            rows.add(m);
+        }
+    }
+
+    public int getCount() {
+        return rows.size();
+    }
+
+    public Object getItem(int i) {
+        return rows.get(i);
+    }
+
+    public long getItemId(int i) {
+        return i;
+    }
+
+    @Override
+    public int getViewTypeCount() {
+        return 2;
+    }
+
+    @Override
+    public int getItemViewType(int position) {
+        return rows.get(position) instanceof String ? TYPE_HEADER : TYPE_MATCH;
+    }
+
+    @Override
+    public boolean isEnabled(int position) {
+        return getItemViewType(position) == TYPE_MATCH;
+    }
+
+    public View getView(int pos, View convert, ViewGroup parent) {
+        Object o = rows.get(pos);
+        if (o instanceof String) {
+            TextView h = new TextView(c);
+            h.setText((String) o);
+            h.setTextColor(c.getResources().getColor(R.color.accent));
+            h.setTextSize(13);
+            h.setTypeface(null, Typeface.BOLD);
+            h.setPadding(Ui.dp(c, 18), Ui.dp(c, 16), Ui.dp(c, 18), Ui.dp(c, 6));
+            return h;
+        }
+        Models.MatchItem m = (Models.MatchItem) o;
+        LinearLayout card = new LinearLayout(c);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setBackgroundResource(R.drawable.bg_card);
+        card.setPadding(Ui.dp(c, 12), Ui.dp(c, 14), Ui.dp(c, 12), Ui.dp(c, 14));
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(Ui.dp(c, 12), Ui.dp(c, 4), Ui.dp(c, 12), Ui.dp(c, 4));
+        card.setLayoutParams(lp);
+
+        boolean favHome = Store.isFavourite(c, m.home);
+        boolean favAway = Store.isFavourite(c, m.away);
+
+        TextView home = new TextView(c);
+        home.setText(m.homeAr);
+        home.setTextSize(14);
+        home.setGravity(Gravity.CENTER);
+        home.setMaxLines(2);
+        home.setTextColor(c.getResources().getColor(favHome ? R.color.accent : R.color.text));
+        home.setTypeface(null, favHome ? Typeface.BOLD : Typeface.NORMAL);
+        home.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        card.addView(home);
+
+        LinearLayout mid = new LinearLayout(c);
+        mid.setOrientation(LinearLayout.VERTICAL);
+        mid.setGravity(Gravity.CENTER);
+        mid.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 86), LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        TextView score = new TextView(c);
+        if (m.finished || m.live) {
+            String hs = m.homeScore >= 0 ? String.valueOf(m.homeScore) : "-";
+            String as = m.awayScore >= 0 ? String.valueOf(m.awayScore) : "-";
+            score.setText(hs + " - " + as);
+            score.setTextSize(17);
+            score.setTypeface(null, Typeface.BOLD);
+            score.setTextColor(c.getResources().getColor(R.color.text));
+        } else {
+            score.setText(Ui.time(m.kickoff));
+            score.setTextSize(16);
+            score.setTypeface(null, Typeface.BOLD);
+            score.setTextColor(c.getResources().getColor(R.color.text));
+        }
+        score.setGravity(Gravity.CENTER);
+        mid.addView(score);
+
+        TextView st = new TextView(c);
+        st.setTextSize(10);
+        st.setGravity(Gravity.CENTER);
+        if (m.live) {
+            String min = m.elapsed > 0 ? " " + m.elapsed + "'" : "";
+            st.setText("مباشر" + min);
+            st.setTextColor(c.getResources().getColor(R.color.live));
+            st.setTypeface(null, Typeface.BOLD);
+        } else if (m.finished) {
+            st.setText("انتهت");
+            st.setTextColor(c.getResources().getColor(R.color.textDim));
+        } else {
+            st.setText(Ui.dayTime(m.kickoff));
+            st.setTextColor(c.getResources().getColor(R.color.textDim));
+        }
+        mid.addView(st);
+        card.addView(mid);
+
+        TextView away = new TextView(c);
+        away.setText(m.awayAr);
+        away.setTextSize(14);
+        away.setGravity(Gravity.CENTER);
+        away.setMaxLines(2);
+        away.setTextColor(c.getResources().getColor(favAway ? R.color.accent : R.color.text));
+        away.setTypeface(null, favAway ? Typeface.BOLD : Typeface.NORMAL);
+        away.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        card.addView(away);
+
+        return card;
+    }
+}

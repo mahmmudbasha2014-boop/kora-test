@@ -1,0 +1,203 @@
+package app.mahmoud.kora;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+
+/** League ids, Arabic names for leagues and clubs, favourite-team presets. */
+public class Teams {
+
+    /** api-football league ids we show, in display order. */
+    public static final int[] LEAGUE_IDS = {233, 39, 140, 135, 78, 61, 2};
+
+    public static final String[] LEAGUE_AR = {
+            "الدوري المصري",
+            "الدوري الإنجليزي",
+            "الدوري الإسباني",
+            "الدوري الإيطالي",
+            "الدوري الألماني",
+            "الدوري الفرنسي",
+            "دوري أبطال أوروبا"
+    };
+
+    /** ESPN slugs for the six international leagues (Egypt has no ESPN feed). */
+    public static final String[][] ESPN = {
+            {"39", "eng.1"},
+            {"140", "esp.1"},
+            {"135", "ita.1"},
+            {"78", "ger.1"},
+            {"61", "fra.1"},
+            {"2", "uefa.champions"}
+    };
+
+    public static String leagueName(int id) {
+        for (int i = 0; i < LEAGUE_IDS.length; i++) {
+            if (LEAGUE_IDS[i] == id) return LEAGUE_AR[i];
+        }
+        return null;
+    }
+
+    private static final LinkedHashMap<String, String> AR = new LinkedHashMap<String, String>();
+
+    static {
+        // Egyptian clubs
+        AR.put("Al Ahly", "الأهلي");
+        AR.put("Al Ahly SC", "الأهلي");
+        AR.put("Zamalek", "الزمالك");
+        AR.put("Zamalek SC", "الزمالك");
+        AR.put("Pyramids", "بيراميدز");
+        AR.put("Pyramids FC", "بيراميدز");
+        AR.put("Ismaily", "الإسماعيلي");
+        AR.put("Ismaily SC", "الإسماعيلي");
+        AR.put("Al Masry", "المصري");
+        AR.put("Al Masry SC", "المصري");
+        AR.put("Ceramica Cleopatra", "سيراميكا كليوباترا");
+        AR.put("Ceramica Cleopatra FC", "سيراميكا كليوباترا");
+        AR.put("Modern Future", "مودرن فيوتشر");
+        AR.put("Future FC", "فيوتشر");
+        AR.put("ENPPI", "إنبي");
+        AR.put("Smouha", "سموحة");
+        AR.put("Smouha SC", "سموحة");
+        AR.put("Al Ittihad", "الاتحاد السكندري");
+        AR.put("Al Ittihad Alexandria", "الاتحاد السكندري");
+        AR.put("El Gouna", "الجونة");
+        AR.put("El Gouna FC", "الجونة");
+        AR.put("National Bank of Egypt", "البنك الأهلي");
+        AR.put("National Bank", "البنك الأهلي");
+        AR.put("Zed FC", "زد");
+        AR.put("ZED FC", "زد");
+        AR.put("Tala'ea El Gaish", "طلائع الجيش");
+        AR.put("Tala'ea El Gaish SC", "طلائع الجيش");
+        AR.put("Al Mokawloon", "المقاولون العرب");
+        AR.put("Al Mokawloon Al Arab", "المقاولون العرب");
+        AR.put("Ghazl El Mahalla", "غزل المحلة");
+        AR.put("Baladeyet El Mahalla", "بلدية المحلة");
+        AR.put("Petrojet", "بتروجت");
+        AR.put("Wadi Degla", "وادي دجلة");
+        AR.put("Pharco", "فاركو");
+        AR.put("Pharco FC", "فاركو");
+        AR.put("Abou Qir", "أبو قير للأسمدة");
+        AR.put("El Sekka El Hadid", "السكة الحديد");
+        AR.put("Haras El Hodoud", "حرس الحدود");
+        AR.put("Aswan", "أسوان");
+        AR.put("Al Nasr", "النصر");
+        AR.put("Olympic", "الأوليمبي");
+        // Europe
+        AR.put("Arsenal", "آرسنال");
+        AR.put("Chelsea", "تشيلسي");
+        AR.put("Liverpool", "ليفربول");
+        AR.put("Manchester City", "مانشستر سيتي");
+        AR.put("Manchester United", "مانشستر يونايتد");
+        AR.put("Tottenham", "توتنهام");
+        AR.put("Tottenham Hotspur", "توتنهام");
+        AR.put("Newcastle", "نيوكاسل");
+        AR.put("Aston Villa", "أستون فيلا");
+        AR.put("Brighton", "برايتون");
+        AR.put("Everton", "إيفرتون");
+        AR.put("West Ham", "وست هام");
+        AR.put("Crystal Palace", "كريستال بالاس");
+        AR.put("Nottingham Forest", "نوتنجهام فورست");
+        AR.put("Real Madrid", "ريال مدريد");
+        AR.put("Barcelona", "برشلونة");
+        AR.put("Atletico Madrid", "أتلتيكو مدريد");
+        AR.put("Athletic Club", "أتلتيك بلباو");
+        AR.put("Sevilla", "إشبيلية");
+        AR.put("Real Betis", "ريال بيتيس");
+        AR.put("Valencia", "فالنسيا");
+        AR.put("Villarreal", "فياريال");
+        AR.put("Real Sociedad", "ريال سوسيداد");
+        AR.put("Inter", "إنتر ميلان");
+        AR.put("Internazionale", "إنتر ميلان");
+        AR.put("AC Milan", "ميلان");
+        AR.put("Juventus", "يوفنتوس");
+        AR.put("Napoli", "نابولي");
+        AR.put("Roma", "روما");
+        AR.put("Lazio", "لاتسيو");
+        AR.put("Atalanta", "أتالانتا");
+        AR.put("Fiorentina", "فيورنتينا");
+        AR.put("Bayern Munich", "بايرن ميونخ");
+        AR.put("Borussia Dortmund", "بوروسيا دورتموند");
+        AR.put("Bayer Leverkusen", "باير ليفركوزن");
+        AR.put("RB Leipzig", "لايبزيج");
+        AR.put("Eintracht Frankfurt", "آينتراخت فرانكفورت");
+        AR.put("Stuttgart", "شتوتجارت");
+        AR.put("Paris Saint Germain", "باريس سان جيرمان");
+        AR.put("PSG", "باريس سان جيرمان");
+        AR.put("Marseille", "مارسيليا");
+        AR.put("Lyon", "ليون");
+        AR.put("Monaco", "موناكو");
+        AR.put("Lille", "ليل");
+        AR.put("Benfica", "بنفيكا");
+        AR.put("Porto", "بورتو");
+        AR.put("Sporting CP", "سبورتينج لشبونة");
+        AR.put("Ajax", "أياكس");
+        AR.put("Galatasaray", "غلطة سراي");
+        AR.put("Fenerbahce", "فنربخشة");
+        AR.put("Al Hilal", "الهلال");
+        AR.put("Al Nassr", "النصر السعودي");
+    }
+
+    public static String ar(String en) {
+        if (en == null) return "";
+        String v = AR.get(en);
+        return v != null ? v : en;
+    }
+
+    /** Favourite choices: {key used for filtering, Arabic label}. */
+    public static final String[][] FAVOURITES = {
+            {"Al Ahly", "الأهلي"},
+            {"Zamalek", "الزمالك"},
+            {"Pyramids", "بيراميدز"},
+            {"Ismaily", "الإسماعيلي"},
+            {"Al Masry", "المصري"},
+            {"Ceramica Cleopatra", "سيراميكا كليوباترا"},
+            {"Al Ittihad", "الاتحاد السكندري"},
+            {"Smouha", "سموحة"},
+            {"El Gouna", "الجونة"},
+            {"ENPPI", "إنبي"},
+            {"Tala'ea El Gaish", "طلائع الجيش"},
+            {"Al Mokawloon", "المقاولون العرب"},
+            {"Ghazl El Mahalla", "غزل المحلة"},
+            {"Modern Future", "مودرن فيوتشر"},
+            {"Real Madrid", "ريال مدريد"},
+            {"Barcelona", "برشلونة"},
+            {"Liverpool", "ليفربول"},
+            {"Manchester City", "مانشستر سيتي"},
+            {"Manchester United", "مانشستر يونايتد"},
+            {"Arsenal", "آرسنال"},
+            {"Chelsea", "تشيلسي"},
+            {"Bayern Munich", "بايرن ميونخ"},
+            {"Borussia Dortmund", "بوروس دورتموند"},
+            {"Paris Saint Germain", "باريس سان جيرمان"},
+            {"Inter", "إنتر ميلان"},
+            {"AC Milan", "ميلان"},
+            {"Juventus", "يوفنتوس"}
+    };
+
+    /** Arabic keywords used to match news items to a favourite team. */
+    public static List<String> newsKeywords(String team) {
+        List<String> k = new ArrayList<String>();
+        String ar = ar(team);
+        if (!ar.isEmpty()) k.add(ar);
+        String base = team;
+        if (base.contains("Al Ahly")) { k.add("الأهلي"); k.add("الاهلي"); }
+        if (base.contains("Zamalek")) { k.add("الزمالك"); k.add("زمالك"); }
+        if (base.contains("Pyramids")) { k.add("بيراميدز"); }
+        if (base.contains("Ismaily")) { k.add("الإسماعيلي"); k.add("الاسماعيلي"); }
+        if (base.contains("Al Masry")) { k.add("المصري"); }
+        if (base.contains("Real Madrid")) { k.add("ريال مدريد"); k.add("الريال"); }
+        if (base.contains("Barcelona")) { k.add("برشلونة"); k.add("برشلونه"); }
+        if (base.contains("Liverpool")) { k.add("ليفربول"); }
+        if (base.contains("Manchester City")) { k.add("مانشستر سيتي"); }
+        if (base.contains("Manchester United")) { k.add("مانشستر يونايتد"); }
+        if (base.contains("Arsenal")) { k.add("آرسنال"); k.add("ارسنال"); }
+        if (base.contains("Chelsea")) { k.add("تشيلسي"); k.add("تشلسي"); }
+        if (base.contains("Bayern")) { k.add("بايرن"); }
+        if (base.contains("Dortmund")) { k.add("دورتموند"); }
+        if (base.contains("Paris")) { k.add("سان جيرمان"); k.add("باريس"); }
+        if (base.contains("Inter")) { k.add("إنتر"); k.add("انتر"); }
+        if (base.contains("Milan")) { k.add("ميلان"); }
+        if (base.contains("Juventus")) { k.add("يوفنتوس"); k.add("يوفي"); }
+        return k;
+    }
+}
