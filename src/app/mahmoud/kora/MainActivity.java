@@ -12,6 +12,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
@@ -31,7 +32,7 @@ public class MainActivity extends Activity {
     private final ExecutorService pool = Executors.newFixedThreadPool(3);
     private final Handler ui = new Handler(Looper.getMainLooper());
 
-    private LinearLayout content;
+    private FrameLayout content;
     private TextView favChip;
     private View[] tabs = new View[3];
     private TextView[] tabTexts = new TextView[3];
@@ -46,7 +47,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         setContentView(R.layout.activity_main);
         ImgLoader.init(this);
-        content = (LinearLayout) findViewById(R.id.content);
+        content = (FrameLayout) findViewById(R.id.content);
         favChip = (TextView) findViewById(R.id.favChip);
         favChip.setText(Store.favouriteLabel(this));
         favChip.setOnClickListener(new View.OnClickListener() {
@@ -84,8 +85,8 @@ public class MainActivity extends Activity {
         current = idx;
         content.removeAllViews();
         View page = idx == 0 ? newsPage.root : idx == 1 ? matchesPage.root : standingsPage.root;
-        content.addView(page, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT));
+        content.addView(page, new FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         for (int i = 0; i < 3; i++) {
             boolean on = i == idx;
             tabTexts[i].setTextColor(getResources().getColor(on ? R.color.accent : R.color.textDim));
