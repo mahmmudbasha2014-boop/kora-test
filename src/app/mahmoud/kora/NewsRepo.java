@@ -29,6 +29,7 @@ public class NewsRepo {
         }
         String xml = Net.get(YOUM7);
         List<Models.NewsItem> out = parse(xml, true);
+        android.util.Log.d("Kora", "youm7 xml=" + xml.length() + " items=" + out.size());
         localCache = out;
         localAt = System.currentTimeMillis();
         return out;
@@ -42,6 +43,7 @@ public class NewsRepo {
         String url = GNEWS + q + "&hl=ar&gl=EG&ceid=EG:ar";
         String xml = Net.get(url);
         List<Models.NewsItem> out = parse(xml, false);
+        android.util.Log.d("Kora", "gnews xml=" + xml.length() + " items=" + out.size());
         worldCache = out;
         worldAt = System.currentTimeMillis();
         return out;
@@ -66,7 +68,7 @@ public class NewsRepo {
                     String s = p.nextText();
                     if (s != null) cur.source = s.trim();
                 }
-            } else if (ev == XmlPullParser.TEXT && cur != null && tag != null) {
+            } else if ((ev == XmlPullParser.TEXT || ev == XmlPullParser.CDSECT) && cur != null && tag != null) {
                 String txt = p.getText();
                 if ("title".equals(tag)) cur.title = (cur.title + " " + txt).trim();
                 else if ("link".equals(tag)) cur.link = (cur.link + txt).trim();

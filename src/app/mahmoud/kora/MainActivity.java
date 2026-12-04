@@ -273,6 +273,7 @@ public class MainActivity extends Activity {
                             }
                         });
                     } catch (final Exception e) {
+                        android.util.Log.e("Kora", "news fail: " + e);
                         ui.post(new Runnable() {
                             public void run() {
                                 status.setText("مشكلة في تحميل الأخبار. اتأكد من الإنترنت وجرّب تحديث.");
@@ -376,6 +377,7 @@ public class MainActivity extends Activity {
                             }
                         });
                     } catch (final Exception e) {
+                        android.util.Log.e("Kora", "matches fail: " + e);
                         ui.post(new Runnable() {
                             public void run() {
                                 status.setText("مشكلة في تحميل المباريات. جرّب تحديث.");
@@ -455,6 +457,7 @@ public class MainActivity extends Activity {
                             }
                         });
                     } catch (final Exception e) {
+                        android.util.Log.e("Kora", "table fail: " + e);
                         ui.post(new Runnable() {
                             public void run() {
                                 status.setText("الترتيب مش متاح دلوقتي. جرّب تاني بعد شوية.");
