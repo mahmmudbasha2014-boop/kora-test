@@ -23,16 +23,55 @@ public class NewsRepo {
     private static List<Models.NewsItem> worldCache;
     private static long worldAt;
 
+    private static final String LOCAL_Q = "\u0627\u0644\u0623\u0647\u0644\u064a OR \u0627\u0644\u0632\u0645\u0627\u0644\u0643 OR \u0627\u0644\u062f\u0648\u0631\u064a \u0627\u0644\u0645\u0635\u0631\u064a OR \u0645\u0646\u062a\u062e\u0628 \u0645\u0635\u0631";
+
     public static List<Models.NewsItem> local(boolean force) throws Exception {
         if (!force && localCache != null && System.currentTimeMillis() - localAt < 5 * 60 * 1000L) {
             return localCache;
         }
-        String xml = Net.get(YOUM7);
-        List<Models.NewsItem> out = parse(xml, true);
-        android.util.Log.d("Kora", "youm7 xml=" + xml.length() + " items=" + out.size());
+        List<Models.NewsItem> out = new ArrayList<Models.NewsItem>();
+        try {
+            String xml = Net.get(YOUM7);
+            List<Models.NewsItem> y = parse(xml, true);
+            android.util.Log.d("Kora", "youm7 xml=" + xml.length() + " items=" + y.size());
+            out.addAll(y);
+        } catch (Exception e) {
+            android.util.Log.e("Kora", "youm7 fail " + e);
+        }
+        try {
+            String xml = Net.get(gnews(LOCAL_Q));
+            List<Models.NewsItem> g = parse(xml, false);
+            for (Models.NewsItem it : g) it.local = true;
+            android.util.Log.d("Kora", "gnews-local items=" + g.size());
+            out.addAll(g);
+        } catch (Exception e) {
+            android.util.Log.e("Kora", "gnews-local fail " + e);
+        }
+        out = clean(out);
+        if (out.isEmpty()) throw new Exception("no local news");
         localCache = out;
         localAt = System.currentTimeMillis();
         return out;
+    }
+
+    private static List<Models.NewsItem> clean(List<Models.NewsItem> items) {
+        List<Models.NewsItem> out = new ArrayList<Models.NewsItem>();
+        java.util.Set<String> seen = new java.util.HashSet<String>();
+        for (Models.NewsItem it : items) {
+            String k = it.title.length() > 45 ? it.title.substring(0, 45) : it.title;
+            k = k.replaceAll("\\s+", " ").trim();
+            if (seen.add(k)) out.add(it);
+        }
+        java.util.Collections.sort(out, new java.util.Comparator<Models.NewsItem>() {
+            public int compare(Models.NewsItem a, Models.NewsItem b) {
+                return Long.compare(b.time, a.time);
+            }
+        });
+        return out;
+    }
+
+    private static String gnews(String q) throws Exception {
+        return GNEWS + java.net.URLEncoder.encode(q, "UTF-8") + "&hl=ar&gl=EG&ceid=EG:ar";
     }
 
     public static List<Models.NewsItem> world(boolean force) throws Exception {

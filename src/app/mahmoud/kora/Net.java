@@ -10,7 +10,7 @@ import java.util.zip.GZIPInputStream;
 /** Tiny HTTP client (no external libraries). */
 public class Net {
 
-    public static final String UA = "Mozilla/5.0 (Linux; Android 13; Redmi Note 11) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36";
+    public static final String UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36";
 
     public static String get(String url) throws Exception {
         return get(url, null);
