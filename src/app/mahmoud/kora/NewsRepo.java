@@ -1,65 +1,218 @@
 package app.mahmoud.kora;
 
+import android.content.Context;
 import android.util.Xml;
 
+import org.json.JSONArray;
+import org.json.JSONObject;
 import org.xmlpull.v1.XmlPullParser;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.StringReader;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
 import java.util.Locale;
-import java.util.TimeZone;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
-/** News from free Arabic RSS feeds: Youm7 (Egyptian sport) and Google News (world football). */
+/**
+ * News from free Arabic sources, fetched in parallel and cached on disk so the screen has
+ * something to show the instant it opens:
+ *   - Youm7 sport RSS (has photos)
+ *   - 365scores news per competition (Arabic, has photos, tiny JSON)
+ *   - Google News RSS for breadth (no photos)
+ */
 public class NewsRepo {
 
     private static final String YOUM7 = "https://www.youm7.com/rss/SectionRss?SectionID=298";
     private static final String GNEWS = "https://news.google.com/rss/search?q=";
+    private static final String NEWS365 = "https://webws.365scores.com/web/news/?appTypeId=5&langId=27&competitions=";
 
-    private static List<Models.NewsItem> localCache;
-    private static long localAt;
-    private static List<Models.NewsItem> worldCache;
-    private static long worldAt;
+    private static final String[] LOCAL_COMPS = {"552", "624", "5595"};
+    private static final String[] WORLD_COMPS = {"7", "11", "17", "25", "35", "624", "649"};
 
     private static final String[] LOCAL_QUERIES = {
             "\"\u0627\u0644\u0623\u0647\u0644\u064a\" \u0643\u0631\u0629 \u0627\u0644\u0642\u062f\u0645",
             "\"\u0627\u0644\u0632\u0645\u0627\u0644\u0643\" \u0643\u0631\u0629 \u0627\u0644\u0642\u062f\u0645",
-            "\"\u0627\u0644\u062f\u0648\u0631\u064a \u0627\u0644\u0645\u0635\u0631\u064a\"",
-            "\"\u0645\u0646\u062a\u062e\u0628 \u0645\u0635\u0631\" \u0643\u0631\u0629 \u0627\u0644\u0642\u062f\u0645"
+            "\u0627\u0644\u062f\u0648\u0631\u064a \u0627\u0644\u0645\u0635\u0631\u064a \u0643\u0631\u0629 \u0627\u0644\u0642\u062f\u0645",
+            "\u0645\u0646\u062a\u062e\u0628 \u0645\u0635\u0631 \u0643\u0631\u0629 \u0627\u0644\u0642\u062f\u0645"
     };
 
+    private static final ExecutorService pool = Executors.newFixedThreadPool(8);
+    private static Context app;
+    private static final List<Models.NewsItem>[] mem = new List[2];
+    private static final long[] memAt = new long[2];
+
+    public static void init(Context c) {
+        if (app == null) app = c.getApplicationContext();
+    }
+
+    private static String key(int mode) {
+        return mode == 1 ? "news_world_v1.json" : "news_local_v1.json";
+    }
+
+    /** Memory, then disk. Never touches the network, so it can run on the UI thread. */
+    public static List<Models.NewsItem> cached(int mode) {
+        int i = mode == 1 ? 1 : 0;
+        if (mem[i] != null && !mem[i].isEmpty()) return mem[i];
+        List<Models.NewsItem> disk = readDisk(mode);
+        if (disk != null && !disk.isEmpty()) {
+            mem[i] = disk;
+            return disk;
+        }
+        return null;
+    }
+
+    public static boolean fresh(int mode) {
+        int i = mode == 1 ? 1 : 0;
+        return mem[i] != null && !mem[i].isEmpty() && System.currentTimeMillis() - memAt[i] < 3 * 60 * 1000L;
+    }
+
     public static List<Models.NewsItem> local(boolean force) throws Exception {
-        if (!force && localCache != null && System.currentTimeMillis() - localAt < 5 * 60 * 1000L) {
-            return localCache;
+        return load(0, force);
+    }
+
+    public static List<Models.NewsItem> world(boolean force) throws Exception {
+        return load(1, force);
+    }
+
+    private static List<Models.NewsItem> load(final int mode, boolean force) throws Exception {
+        int i = mode == 1 ? 1 : 0;
+        if (!force && mem[i] != null && !mem[i].isEmpty()
+                && System.currentTimeMillis() - memAt[i] < 3 * 60 * 1000L) {
+            return mem[i];
         }
-        List<Models.NewsItem> out = new ArrayList<Models.NewsItem>();
-        try {
-            String xml = Net.get(YOUM7);
-            List<Models.NewsItem> y = parse(xml, true);
-            android.util.Log.d("Kora", "youm7 xml=" + xml.length() + " items=" + y.size());
-            out.addAll(y);
-        } catch (Exception e) {
-            android.util.Log.e("Kora", "youm7 fail " + e);
-        }
-        for (String q : LOCAL_QUERIES) {
-            try {
-                String xml = Net.get(gnews(q));
-                List<Models.NewsItem> g = parse(xml, false);
-                for (Models.NewsItem it : g) it.local = true;
-                android.util.Log.d("Kora", "gnews-local items=" + g.size() + " q=" + q);
-                out.addAll(g);
-            } catch (Exception e) {
-                android.util.Log.e("Kora", "gnews-local fail " + e);
+        long t0 = System.currentTimeMillis();
+        List<Callable<List<Models.NewsItem>>> jobs = new ArrayList<Callable<List<Models.NewsItem>>>();
+        jobs.add(new Callable<List<Models.NewsItem>>() {
+            public List<Models.NewsItem> call() throws Exception {
+                List<Models.NewsItem> y = parse(Net.get(YOUM7), true);
+                android.util.Log.d("Kora", "youm7 items=" + y.size());
+                return y;
             }
+        });
+        String[] comps = mode == 1 ? WORLD_COMPS : LOCAL_COMPS;
+        for (int k = 0; k < comps.length; k++) {
+            final String comp = comps[k];
+            jobs.add(new Callable<List<Models.NewsItem>>() {
+                public List<Models.NewsItem> call() throws Exception {
+                    List<Models.NewsItem> out = parse365(Net.get(NEWS365 + comp), mode == 1);
+                    return out;
+                }
+            });
+        }
+        String[] queries = mode == 1 ? new String[]{null} : LOCAL_QUERIES;
+        for (int k = 0; k < queries.length; k++) {
+            final String q = queries[k];
+            jobs.add(new Callable<List<Models.NewsItem>>() {
+                public List<Models.NewsItem> call() throws Exception {
+                    String url = q == null ? worldQuery() : gnews(q);
+                    List<Models.NewsItem> g = parse(Net.get(url), false);
+                    if (g.size() > 40) g = new ArrayList<Models.NewsItem>(g.subList(0, 40));
+                    if (q != null) for (Models.NewsItem it : g) it.local = true;
+                    return g;
+                }
+            });
+        }
+
+        List<Models.NewsItem> out = new ArrayList<Models.NewsItem>();
+        List<Future<List<Models.NewsItem>>> futures;
+        try {
+            futures = pool.invokeAll(jobs, 12, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            futures = new ArrayList<Future<List<Models.NewsItem>>>();
+        }
+        for (Future<List<Models.NewsItem>> f : futures) {
+            try {
+                if (f.isCancelled()) continue;
+                List<Models.NewsItem> part = f.get();
+                if (part != null) out.addAll(part);
+            } catch (Exception ignored) {
+            }
+        }
+        android.util.Log.i("Kora", "news mode " + mode + " fetched " + out.size()
+                + " in " + (System.currentTimeMillis() - t0) + "ms");
+        if (out.isEmpty()) {
+            List<Models.NewsItem> fallback = cached(mode);
+            if (fallback != null && !fallback.isEmpty()) return fallback;
+            throw new Exception("no news");
         }
         out = clean(out);
         if (out.size() > 150) out = new ArrayList<Models.NewsItem>(out.subList(0, 150));
-        if (out.isEmpty()) throw new Exception("no local news");
-        localCache = out;
-        localAt = System.currentTimeMillis();
+        out = boostImages(out, 14, 6);
+        mem[i] = out;
+        memAt[i] = System.currentTimeMillis();
+        writeDisk(mode, out);
         return out;
+    }
+
+    private static String worldQuery() {
+        return GNEWS + "(%D8%AF%D9%88%D8%B1%D9%8A%20%D8%A3%D8%A8%D8%B7%D8%A7%D9%84%20%D8%A3%D9%88%D8%B1%D9%88%D8%A8%D8%A7"
+                + "%20OR%20%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A%20%D8%A7%D9%84%D8%A5%D9%86%D8%AC%D9%84%D9%8A%D8%B2%D9%8A"
+                + "%20OR%20%D8%B1%D9%8A%D8%A7%D9%84%20%D9%85%D8%AF%D8%B1%D9%8A%D8%AF%20OR%20%D8%A8%D8%B1%D8%B4%D9%84%D9%88%D9%86%D8%A9"
+                + "%20OR%20%D9%83%D8%B1%D8%A9%20%D8%A7%D9%84%D9%82%D8%AF%D9%85)&hl=ar&gl=EG&ceid=EG:ar";
+    }
+
+    /** Pulls a few photo stories to the top of the list, so the first screen is never all placeholders. */
+    private static List<Models.NewsItem> boostImages(List<Models.NewsItem> items, int window, int want) {
+        int have = 0;
+        for (int i = 0; i < items.size() && i < window; i++) {
+            if (items.get(i).image != null && items.get(i).image.length() > 4) have++;
+        }
+        if (have >= want) return items;
+        List<Models.NewsItem> out = new ArrayList<Models.NewsItem>();
+        List<Models.NewsItem> withImg = new ArrayList<Models.NewsItem>();
+        List<Models.NewsItem> rest = new ArrayList<Models.NewsItem>();
+        for (Models.NewsItem it : items) {
+            if (it.image != null && it.image.length() > 4 && withImg.size() < want) withImg.add(it);
+            else rest.add(it);
+        }
+        out.addAll(withImg);
+        out.addAll(rest);
+        return out;
+    }
+
+    private static List<Models.NewsItem> parse365(String json, boolean world) {
+        List<Models.NewsItem> out = new ArrayList<Models.NewsItem>();
+        try {
+            JSONObject root = new JSONObject(json);
+            JSONArray arr = root.optJSONArray("news");
+            if (arr == null) return out;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                String title = o.optString("title", "");
+                String url = o.optString("url", "");
+                if (title.length() < 8 || !url.startsWith("http")) continue;
+                Models.NewsItem it = new Models.NewsItem();
+                it.title = title;
+                it.link = url;
+                it.image = o.optString("image", "");
+                it.source = "365Scores";
+                it.local = !world;
+                it.time = isoTime(o.optString("publishDate", ""));
+                out.add(it);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private static long isoTime(String s) {
+        try {
+            SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+            f.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+            String t = s.length() > 19 ? s.substring(0, 19) : s;
+            return f.parse(t).getTime();
+        } catch (Exception e) {
+            return System.currentTimeMillis();
+        }
     }
 
     private static List<Models.NewsItem> clean(List<Models.NewsItem> items) {
@@ -82,19 +235,72 @@ public class NewsRepo {
         return GNEWS + java.net.URLEncoder.encode(q, "UTF-8") + "&hl=ar&gl=EG&ceid=EG:ar";
     }
 
-    public static List<Models.NewsItem> world(boolean force) throws Exception {
-        if (!force && worldCache != null && System.currentTimeMillis() - worldAt < 5 * 60 * 1000L) {
-            return worldCache;
-        }
-        String q = "(%D8%AF%D9%88%D8%B1%D9%8A%20%D8%A3%D8%A8%D8%B7%D8%A7%D9%84%20%D8%A3%D9%88%D8%B1%D9%88%D8%A8%D8%A7%20OR%20%D8%A7%D9%84%D8%AF%D9%88%D8%B1%D9%8A%20%D8%A7%D9%84%D8%A5%D9%86%D8%AC%D9%84%D9%8A%D8%B2%D9%8A%20OR%20%D8%B1%D9%8A%D8%A7%D9%84%20%D9%85%D8%AF%D8%B1%D9%8A%D8%AF%20OR%20%D8%A8%D8%B1%D8%B4%D9%84%D9%88%D9%86%D8%A9%20OR%20%D9%83%D8%B1%D8%A9%20%D8%A7%D9%84%D9%82%D8%AF%D9%85)";
-        String url = GNEWS + q + "&hl=ar&gl=EG&ceid=EG:ar";
-        String xml = Net.get(url);
-        List<Models.NewsItem> out = parse(xml, false);
-        android.util.Log.d("Kora", "gnews xml=" + xml.length() + " items=" + out.size());
-        worldCache = out;
-        worldAt = System.currentTimeMillis();
-        return out;
+    // ---------------------------------------------------------------- disk cache
+
+    private static File file(int mode) {
+        return new File(app.getCacheDir(), key(mode));
     }
+
+    private static void writeDisk(int mode, List<Models.NewsItem> items) {
+        try {
+            JSONObject root = new JSONObject();
+            root.put("at", System.currentTimeMillis());
+            JSONArray arr = new JSONArray();
+            for (Models.NewsItem it : items) {
+                JSONObject o = new JSONObject();
+                o.put("t", it.title);
+                o.put("l", it.link);
+                o.put("s", it.source);
+                o.put("i", it.image);
+                o.put("m", it.time);
+                o.put("c", it.local);
+                arr.put(o);
+            }
+            root.put("items", arr);
+            File f = file(mode);
+            File tmp = new File(f.getAbsolutePath() + ".tmp");
+            FileOutputStream out = new FileOutputStream(tmp);
+            out.write(root.toString().getBytes("UTF-8"));
+            out.close();
+            if (!tmp.renameTo(f)) tmp.delete();
+        } catch (Exception e) {
+            android.util.Log.w("Kora", "news cache write fail " + e);
+        }
+    }
+
+    private static List<Models.NewsItem> readDisk(int mode) {
+        try {
+            File f = file(mode);
+            if (!f.exists() || f.length() == 0) return null;
+            byte[] buf = new byte[(int) f.length()];
+            java.io.FileInputStream in = new java.io.FileInputStream(f);
+            int n = in.read(buf);
+            in.close();
+            if (n <= 0) return null;
+            JSONObject root = new JSONObject(new String(buf, 0, n, "UTF-8"));
+            JSONArray arr = root.optJSONArray("items");
+            if (arr == null) return null;
+            List<Models.NewsItem> out = new ArrayList<Models.NewsItem>();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o == null) continue;
+                Models.NewsItem it = new Models.NewsItem();
+                it.title = o.optString("t", "");
+                it.link = o.optString("l", "");
+                it.source = o.optString("s", "");
+                it.image = o.optString("i", "");
+                it.time = o.optLong("m", 0);
+                it.local = o.optBoolean("c", false);
+                if (it.title.length() > 0) out.add(it);
+            }
+            android.util.Log.i("Kora", "news cache read mode " + mode + ": " + out.size());
+            return out;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    // ---------------------------------------------------------------- rss parsing
 
     private static List<Models.NewsItem> parse(String xml, boolean local) throws Exception {
         List<Models.NewsItem> out = new ArrayList<Models.NewsItem>();

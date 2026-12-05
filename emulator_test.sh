@@ -42,6 +42,29 @@ W=${SIZE%x*}; H=${SIZE#*x}
 echo "SCREEN ${W}x${H}"
 TABY=$((H-30))
 CHIPY=$((H*18/100))
+# ---- speed proof on a throttled connection: cold start, reopen from cache, tab switch ----
+adb shell pm clear $PKG >/dev/null 2>&1 || true
+adb shell rm -f /sdcard/speed.mp4
+( adb shell screenrecord --size 360x640 --bit-rate 900000 --time-limit 40 /sdcard/speed.mp4 ) &
+RECPID=$!
+adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+sleep 13
+adb exec-out screencap -p > shots/s1_first_open.png
+adb shell am force-stop $PKG
+sleep 1
+adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
+sleep 3
+adb exec-out screencap -p > shots/s2_reopen.png
+tap_ui "عالمي" || adb shell input tap $((W*64/100)) $CHIPY
+sleep 4
+adb exec-out screencap -p > shots/s3_world_tab.png
+sleep 14
+wait $RECPID 2>/dev/null || true
+adb pull /sdcard/speed.mp4 shots/speed.mp4 >/dev/null 2>&1 || true
+adb logcat -d -s Kora:V > shots/logcat_speed.txt 2>/dev/null || true
+echo "SPEED_TIMINGS"
+grep -E "news cache read|news mode|news shown|youm7 items|gnews" shots/logcat_speed.txt | tail -25 || true
+
 adb exec-out screencap -p > shots/01_news.png
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
 adb pull /sdcard/ui.xml shots/ui_news.xml >/dev/null 2>&1

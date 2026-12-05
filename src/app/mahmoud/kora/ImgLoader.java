@@ -59,7 +59,8 @@ public class ImgLoader {
      */
     public static void load(final ImageView view, final String url, final int tag, final int reqW) {
         if (url == null || url.length() == 0) return;
-        final String key = reqW > 0 ? url + "#" + reqW : url;
+        final String real = ImageUrl.thumb(url, reqW);
+        final String key = reqW > 0 ? real + "#" + reqW : real;
         view.setTag(tag);
         Bitmap cached = mem.get(key);
         if (cached != null) {
@@ -68,7 +69,7 @@ public class ImgLoader {
         }
         pool.execute(new Runnable() {
             public void run() {
-                final Bitmap bmp = fetch(url, reqW);
+                final Bitmap bmp = fetch(real, reqW);
                 if (bmp == null) return;
                 mem.put(key, bmp);
                 main.post(new Runnable() {
@@ -173,9 +174,10 @@ public class ImgLoader {
                 for (int i = 0; i < urls.size(); i++) {
                     String u = urls.get(i);
                     if (u == null || u.length() == 0) continue;
-                    String key = reqW > 0 ? u + "#" + reqW : u;
+                    String real = ImageUrl.thumb(u, reqW);
+                    String key = reqW > 0 ? real + "#" + reqW : real;
                     if (mem.get(key) != null) continue;
-                    Bitmap b = fetch(u, reqW);
+                    Bitmap b = fetch(real, reqW);
                     if (b != null) mem.put(key, b);
                 }
             }

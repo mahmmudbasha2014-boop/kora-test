@@ -29,6 +29,8 @@ import java.util.concurrent.Executors;
 /** Three tabs: news, matches, league tables. */
 public class MainActivity extends Activity {
 
+    static final long T0 = System.currentTimeMillis();
+
     private final ExecutorService pool = Executors.newFixedThreadPool(3);
     private final Handler ui = new Handler(Looper.getMainLooper());
 
@@ -50,6 +52,7 @@ public class MainActivity extends Activity {
         java.net.CookieHandler.setDefault(cm);
         setContentView(R.layout.activity_main);
         ImgLoader.init(this);
+        NewsRepo.init(this);
         content = (FrameLayout) findViewById(R.id.content);
         favChip = (TextView) findViewById(R.id.favChip);
         android.widget.TextView appTitle = (android.widget.TextView) findViewById(R.id.title);
@@ -175,8 +178,8 @@ public class MainActivity extends Activity {
         boolean battery = Alerts.batteryUnrestricted(this);
         String[] items = new String[]{
                 on ? "إيقاف الإشعارات" : "تشغيل الإشعارات",
-                (allowed ? "✓ " : "✕ ") + "صلاحية الإشعارات من النظام",
-                (battery ? "✓ " : "✕ ") + "البطارية مش مقيدة",
+                (allowed ? "✓ الإشعارات مسموحة من النظام" : "✕ الإشعارات ممنوعة من النظام"),
+                (battery ? "✓ البطارية غير مقيدة" : "✕ البطارية مقيدة — ممكن تأخر الإشعارات"),
                 "اختبار إشعار دلوقتي",
                 "إعدادات إشعارات التطبيق في النظام",
                 "خطوات شاومي (MIUI) عشان الإشعارات توصل"
@@ -314,6 +317,7 @@ public class MainActivity extends Activity {
         int mode = 0;
         long lastLoad = 0;
         boolean loaded = false;
+        String lastSig = "";
 
         NewsPage() {
             root.setOrientation(LinearLayout.VERTICAL);
@@ -383,7 +387,8 @@ public class MainActivity extends Activity {
                     else if (v == chipTransfers) mode = 3;
                     else mode = 2;
                     paint();
-                    reload();
+                    lastSig = "";
+                    loadIfNeeded();
                 }
             };
             chipLocal.setOnClickListener(chipClick);
@@ -402,19 +407,96 @@ public class MainActivity extends Activity {
 
 
         void loadIfNeeded() {
-            if (!loaded || System.currentTimeMillis() - lastLoad > 5 * 60 * 1000L) reload();
+            int key = mode == 1 ? 1 : 0;
+            List<Models.NewsItem> quick = mode == 3 ? null : NewsRepo.cached(key);
+            if (quick != null && !quick.isEmpty()) {
+                show(quick);
+            } else if (mode != 3) {
+                slider.stopAuto();
+                slider.root.setVisibility(View.GONE);
+                sectionRow.setVisibility(View.GONE);
+                list.setVisibility(View.GONE);
+                list.setAdapter(null);
+                lastSig = "";
+                panel.loading(mode == 3 ? "جارٍ تحميل الانتقالات..." : "جارٍ تحميل الأخبار...");
+            }
+            if (quick == null || !NewsRepo.fresh(key) || mode == 3) reload();
+        }
+
+        /** Puts a list on screen: slider, rows and the first photos warming up behind them. */
+        void show(List<Models.NewsItem> items) {
+            final List<Models.NewsItem> filtered = new ArrayList<Models.NewsItem>();
+            if (mode == 2) {
+                Set<String> favs = Store.favourites(MainActivity.this);
+                List<String> keys = new ArrayList<String>();
+                for (String f : favs) keys.addAll(Teams.newsKeywords(f));
+                for (Models.NewsItem it : items) {
+                    for (String k : keys) {
+                        if (it.title.contains(k)) {
+                            filtered.add(it);
+                            break;
+                        }
+                    }
+                }
+            } else {
+                filtered.addAll(items);
+            }
+            if (filtered.isEmpty()) {
+                panel.message(mode == 2
+                        ? "مفيش أخبار عن فريقك دلوقتي. جرّب تحديث أو غيّر الفريق."
+                        : "مفيش أخبار حالياً. جرّب تحديث.", true);
+                return;
+            }
+            panel.hide();
+            android.util.Log.i("Kora", "news shown mode=" + mode + " n=" + filtered.size()
+                    + " at " + (System.currentTimeMillis() - T0) + "ms");
+            slider.setItems(filtered, articleClick, 6);
+            sectionLabel.setText("آخر الأخبار");
+            feedCount.setText(filtered.size() + " خبر");
+            sectionRow.setVisibility(View.VISIBLE);
+            String sig = signature(filtered);
+            if (!sig.equals(lastSig) || list.getAdapter() == null) {
+                lastSig = sig;
+                list.setAdapter(new NewsAdapter(MainActivity.this, filtered, articleClick));
+            }
+            list.setVisibility(View.VISIBLE);
+            prefetchPhotos(filtered);
+        }
+
+        String signature(List<Models.NewsItem> items) {
+            StringBuilder b = new StringBuilder();
+            for (int i = 0; i < items.size() && i < 40; i++) {
+                b.append(items.get(i).title).append('|');
+            }
+            return b.toString();
+        }
+
+        /** The visible rows' photos start downloading the moment the rows exist. */
+        void prefetchPhotos(List<Models.NewsItem> items) {
+            List<String> urls = new ArrayList<String>();
+            for (int i = 0; i < items.size() && i < 14; i++) {
+                String u = items.get(i).image;
+                if (u != null && u.length() > 4) urls.add(u);
+            }
+            ImgLoader.prefetch(urls, Ui.dp(MainActivity.this, 104) * 3);
         }
 
         void reload() {
             loaded = true;
             lastLoad = System.currentTimeMillis();
-            slider.stopAuto();
-            slider.root.setVisibility(View.GONE);
-            sectionRow.setVisibility(View.GONE);
-            list.setVisibility(View.GONE);
-            list.setAdapter(null);
-            panel.loading(mode == 3 ? "جارٍ تحميل الانتقالات..." : "جارٍ تحميل الأخبار...");
             final int m = mode;
+            final boolean keep = list.getAdapter() != null && list.getVisibility() == View.VISIBLE;
+            if (keep) {
+                feedCount.setText("جارٍ التحديث...");
+            } else {
+                slider.stopAuto();
+                slider.root.setVisibility(View.GONE);
+                sectionRow.setVisibility(View.GONE);
+                list.setVisibility(View.GONE);
+                list.setAdapter(null);
+                lastSig = "";
+                panel.loading(m == 3 ? "جارٍ تحميل الانتقالات..." : "جارٍ تحميل الأخبار...");
+            }
             pool.execute(new Runnable() {
                 public void run() {
                     if (m == 3) {
@@ -438,53 +520,33 @@ public class MainActivity extends Activity {
                             android.util.Log.e("Kora", "transfers fail: " + e);
                             ui.post(new Runnable() {
                                 public void run() {
-                                    panel.message("مشكلة في تحميل الانتقالات. جرّب تحديث.", true);
+                                    if (keep) {
+                                        feedCount.setText("تعذر التحديث");
+                                    } else {
+                                        panel.message("مشكلة في تحميل الانتقالات. جرّب تحديث.", true);
+                                    }
                                 }
                             });
                         }
                         return;
                     }
                     try {
-                        List<Models.NewsItem> items = m == 1 ? NewsRepo.world(true) : NewsRepo.local(true);
-                        final List<Models.NewsItem> filtered = new ArrayList<Models.NewsItem>();
-                        if (m == 2) {
-                            Set<String> favs = Store.favourites(MainActivity.this);
-                            List<String> keys = new ArrayList<String>();
-                            for (String f : favs) keys.addAll(Teams.newsKeywords(f));
-                            for (Models.NewsItem it : items) {
-                                for (String k : keys) {
-                                    if (it.title.contains(k)) {
-                                        filtered.add(it);
-                                        break;
-                                    }
-                                }
-                            }
-                        } else {
-                            filtered.addAll(items);
-                        }
-                        android.util.Log.i("Kora", "news mode " + m + ": " + filtered.size() + " items");
+                        final List<Models.NewsItem> items = m == 1 ? NewsRepo.world(true) : NewsRepo.local(true);
                         ui.post(new Runnable() {
                             public void run() {
-                                if (filtered.isEmpty()) {
-                                    panel.message(m == 2
-                                            ? "مفيش أخبار عن فريقك دلوقتي. جرّب تحديث أو غيّر الفريق."
-                                            : "مفيش أخبار حالياً. جرّب تحديث.", true);
-                                    return;
-                                }
-                                panel.hide();
-                                slider.setItems(filtered, articleClick, 6);
-                                sectionLabel.setText("آخر الأخبار");
-                                feedCount.setText(filtered.size() + " خبر");
-                                sectionRow.setVisibility(View.VISIBLE);
-                                list.setAdapter(new NewsAdapter(MainActivity.this, filtered, articleClick));
-                                list.setVisibility(View.VISIBLE);
+                                if (m != mode) return;
+                                show(items);
                             }
                         });
                     } catch (final Exception e) {
                         android.util.Log.e("Kora", "news fail: " + e);
                         ui.post(new Runnable() {
                             public void run() {
-                                panel.message("مشكلة في تحميل الأخبار. اتأكد من الإنترنت وجرّب تحديث.", true);
+                                if (keep) {
+                                    feedCount.setText("تعذر التحديث");
+                                } else {
+                                    panel.message("مشكلة في تحميل الأخبار. اتأكد من الإنترنت وجرّب تحديث.", true);
+                                }
                             }
                         });
                     }
