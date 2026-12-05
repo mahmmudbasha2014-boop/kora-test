@@ -3,8 +3,8 @@ set -euo pipefail
 BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1); export PATH="$BT:$PATH"
 AJAR=$ANDROID_HOME/platforms/android-34/android.jar
 [ -f "$AJAR" ] || AJAR=$(ls $ANDROID_HOME/platforms/*/android.jar | sort -V | tail -1)
-VC=${VERSION_CODE:-1}
-VN=${VERSION_NAME:-1.0}
+VC=${VERSION_CODE:-2}
+VN=${VERSION_NAME:-1.1}
 rm -rf build && mkdir -p build/classes build/dex build/gen assets
 sed "s|<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\">|<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\" package=\"app.mahmoud.kora\" android:versionCode=\"$VC\" android:versionName=\"$VN\"><uses-sdk android:minSdkVersion=\"26\" android:targetSdkVersion=\"33\"/>|" AndroidManifest.xml > build/AndroidManifest.xml
 aapt2 compile --dir res -o build/res.zip

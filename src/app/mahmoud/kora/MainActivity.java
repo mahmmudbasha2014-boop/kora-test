@@ -51,6 +51,14 @@ public class MainActivity extends Activity {
         ImgLoader.init(this);
         content = (FrameLayout) findViewById(R.id.content);
         favChip = (TextView) findViewById(R.id.favChip);
+        android.widget.TextView appTitle = (android.widget.TextView) findViewById(R.id.title);
+        if (appTitle != null) {
+            android.text.SpannableString brand = new android.text.SpannableString("IN GOAL");
+            brand.setSpan(new android.text.style.ForegroundColorSpan(getResources().getColor(R.color.text)), 0, 2, 0);
+            brand.setSpan(new android.text.style.ForegroundColorSpan(getResources().getColor(R.color.gold)), 2, 7, 0);
+            appTitle.setText(brand);
+            appTitle.setLetterSpacing(0.06f);
+        }
         favChip.setText(Store.favouriteLabel(this));
         favChip.setOnClickListener(new View.OnClickListener() {
             public void onClick(View v) {
