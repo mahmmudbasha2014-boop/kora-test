@@ -46,12 +46,25 @@ public class MatchRepo {
         CompLogos.ensure();
         List<Models.MatchItem> out = new ArrayList<Models.MatchItem>();
         String d = date.substring(8, 10) + "/" + date.substring(5, 7) + "/" + date.substring(0, 4);
-        for (String[] comp : Teams.MATCH_COMPS) {
-            try {
-                out.addAll(from365(comp[0], comp[1], comp[2], d));
-            } catch (Exception e) {
-                android.util.Log.w("Kora", "365 " + comp[1] + " fail: " + e);
+        String url = G365 + Teams.allCompIds() + "&startDate=" + d + "&endDate=" + d;
+        try {
+            JSONObject root = new JSONObject(Net.get(url));
+            JSONArray games = root.optJSONArray("games");
+            if (games != null) {
+                for (int i = 0; i < games.length(); i++) {
+                    JSONObject g = games.optJSONObject(i);
+                    if (g == null) continue;
+                    int lid = g.optInt("competitionId", 0);
+                    String nm = Teams.compName(lid);
+                    if (nm == null) continue;
+                    Models.MatchItem m = parse(g, lid, nm);
+                    if (m == null) continue;
+                    m.group = Teams.compGroup(lid);
+                    out.add(m);
+                }
             }
+        } catch (Exception e) {
+            android.util.Log.w("Kora", "365 all-comps fail: " + e);
         }
         if (out.isEmpty()) {
             android.util.Log.w("Kora", "source returned no matches for " + date);

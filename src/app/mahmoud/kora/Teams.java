@@ -26,19 +26,51 @@ public class Teams {
     public static final String[][] MATCH_COMPS = {
             {"552", "الدوري المصري", "مصري"},
             {"553", "كأس مصر", "مصري"},
+            {"5595", "كأس السوبر المصري", "مصري"},
             {"7808", "كأس الرابطة المصرية", "مصري"},
+            {"624", "دوري أبطال أفريقيا", "أفريقي"},
+            {"627", "الكونفدرالية الأفريقية", "أفريقي"},
+            {"5581", "كأس السوبر الأفريقي", "أفريقي"},
+            {"588", "تصفيات أمم أفريقيا", "أفريقي"},
+            {"572", "دوري أبطال أوروبا", "أوروبي"},
+            {"573", "الدوري الأوروبي", "أوروبي"},
+            {"7685", "دوري المؤتمر الأوروبي", "أوروبي"},
+            {"472", "كأس السوبر الأوروبي", "أوروبي"},
             {"7", "الدوري الإنجليزي", "أوروبي"},
             {"11", "الدوري الإسباني", "أوروبي"},
             {"17", "الدوري الإيطالي", "أوروبي"},
             {"25", "الدوري الألماني", "أوروبي"},
             {"35", "الدوري الفرنسي", "أوروبي"},
-            {"572", "دوري أبطال أوروبا", "أوروبي"},
             {"649", "الدوري السعودي", "عربي"},
-            {"624", "دوري أبطال أفريقيا", "أفريقي"},
-            {"627", "الكونفدرالية الأفريقية", "أفريقي"},
-            {"5581", "كأس السوبر الأفريقي", "أفريقي"},
-            {"5595", "كأس السوبر المصري", "مصري"}
+            {"645", "تصفيات كأس العالم - أفريقيا", "عالمي"},
+            {"5930", "كأس العالم", "عالمي"}
     };
+
+    /** Comma-separated ids for one games call covering every competition we follow. */
+    public static String allCompIds() {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < MATCH_COMPS.length; i++) {
+            if (i > 0) b.append(',');
+            b.append(MATCH_COMPS[i][0]);
+        }
+        return b.toString();
+    }
+
+    /** Arabic name for a competition id, or null when we do not follow it. */
+    public static String compName(int id) {
+        for (int i = 0; i < MATCH_COMPS.length; i++) {
+            if (Integer.parseInt(MATCH_COMPS[i][0]) == id) return MATCH_COMPS[i][1];
+        }
+        return null;
+    }
+
+    public static String compGroup(int id) {
+        for (int i = 0; i < MATCH_COMPS.length; i++) {
+            if (Integer.parseInt(MATCH_COMPS[i][0]) == id) return MATCH_COMPS[i][2];
+        }
+        return "";
+    }
+
 
     /** Competitions we pull transfer moves from (365scores ids, comma separated). */
     public static final String TRANSFER_COMPS = "552,7";
