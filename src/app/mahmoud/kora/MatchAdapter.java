@@ -26,9 +26,10 @@ public class MatchAdapter extends BaseAdapter {
         this.c = c;
         String last = null;
         for (Models.MatchItem m : items) {
-            if (!m.leagueName.equals(last)) {
-                rows.add(m.leagueName);
-                last = m.leagueName;
+            String key = m.leagueName + "|" + m.group;
+            if (!key.equals(last)) {
+                rows.add(key);
+                last = key;
             }
             rows.add(m);
         }
@@ -74,12 +75,29 @@ public class MatchAdapter extends BaseAdapter {
             bar.setLayoutParams(blp);
             bar.setBackgroundColor(c.getResources().getColor(R.color.gold));
             head.addView(bar);
+            String raw = (String) o;
+            int cut = raw.indexOf('|');
+            String league = cut > 0 ? raw.substring(0, cut) : raw;
+            String group = cut > 0 ? raw.substring(cut + 1) : "";
             TextView h = new TextView(c);
-            h.setText((String) o);
+            h.setText(league);
             h.setTextColor(c.getResources().getColor(R.color.gold));
             h.setTextSize(13);
             h.setTypeface(null, Typeface.BOLD);
             head.addView(h);
+            if (group.length() > 0) {
+                TextView tag = new TextView(c);
+                tag.setText(group);
+                tag.setTextSize(9.5f);
+                tag.setTextColor(c.getResources().getColor(R.color.textDim));
+                tag.setBackgroundResource(R.drawable.bg_chip);
+                tag.setPadding(Ui.dp(c, 7), Ui.dp(c, 2), Ui.dp(c, 7), Ui.dp(c, 3));
+                LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                tlp.setMarginStart(Ui.dp(c, 8));
+                tag.setLayoutParams(tlp);
+                head.addView(tag);
+            }
             View line = new View(c);
             LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(0, Ui.dp(c, 1), 1f);
             llp.setMarginStart(Ui.dp(c, 10));
@@ -115,7 +133,7 @@ public class MatchAdapter extends BaseAdapter {
         LinearLayout mid = new LinearLayout(c);
         mid.setOrientation(LinearLayout.VERTICAL);
         mid.setGravity(Gravity.CENTER);
-        mid.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 86), LinearLayout.LayoutParams.WRAP_CONTENT));
+        mid.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 104), LinearLayout.LayoutParams.WRAP_CONTENT));
 
         TextView score = new TextView(c);
         if (m.finished || m.live) {
@@ -126,8 +144,8 @@ public class MatchAdapter extends BaseAdapter {
             score.setTypeface(null, Typeface.BOLD);
             score.setTextColor(c.getResources().getColor(R.color.text));
         } else {
-            score.setText(Ui.time(m.kickoff));
-            score.setTextSize(16);
+            score.setText(Ui.timeAr(m.kickoff));
+            score.setTextSize(13.5f);
             score.setTypeface(null, Typeface.BOLD);
             score.setTextColor(c.getResources().getColor(R.color.text));
         }
@@ -139,7 +157,7 @@ public class MatchAdapter extends BaseAdapter {
         st.setGravity(Gravity.CENTER);
         if (m.live) {
             String min = m.elapsed > 0 ? " " + m.elapsed + "'" : "";
-            st.setText("مباشر" + min);
+            st.setText("جارية الآن" + min);
             st.setTextColor(0xFFFFFFFF);
             st.setTypeface(null, Typeface.BOLD);
             st.setBackgroundResource(R.drawable.bg_live);

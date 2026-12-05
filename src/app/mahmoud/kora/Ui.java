@@ -28,6 +28,25 @@ public class Ui {
             "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
             "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"};
 
+    /** Egyptian-style clock: 3:00 العصر, 10:00 مساءً. */
+    public static String timeAr(long millis) {
+        java.util.Calendar c = java.util.Calendar.getInstance(CAIRO);
+        c.setTimeInMillis(millis);
+        int h = c.get(java.util.Calendar.HOUR_OF_DAY);
+        int m = c.get(java.util.Calendar.MINUTE);
+        int h12 = h % 12;
+        if (h12 == 0) h12 = 12;
+        String mm = m < 10 ? "0" + m : String.valueOf(m);
+        String part;
+        if (h < 5) part = "الفجر";
+        else if (h < 12) part = "الصبح";
+        else if (h < 14) part = "الظهر";
+        else if (h < 17) part = "العصر";
+        else if (h < 19) part = "المغرب";
+        else part = "مساءً";
+        return h12 + ":" + mm + " " + part;
+    }
+
     public static String dayMonth(long millis) {
         java.util.Calendar c = java.util.Calendar.getInstance(CAIRO);
         c.setTimeInMillis(millis);

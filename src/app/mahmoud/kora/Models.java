@@ -18,6 +18,7 @@ public class Models {
     public static class MatchItem {
         public int leagueId = 0;
         public String leagueName = "";
+        public String group = "";
         public String home = "";
         public String away = "";
         public String homeAr = "";
@@ -47,6 +48,7 @@ public class Models {
     public static class LeagueTable {
         public int leagueId = 0;
         public String leagueName = "";
+        public String group = "";
         public List<StandingRow> rows = new ArrayList<StandingRow>();
         public String note = "";
     }

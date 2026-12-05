@@ -12,15 +12,13 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TimeZone;
 
-/**
- * Matches for a given day: api-football date feed (covers Egyptian league when it plays)
- * plus ESPN scoreboards for the six international leagues.
- */
+/** Every match of one day: Arabic names and Cairo times from 365scores, ESPN as fallback. */
 public class MatchRepo {
 
-    public static final String API_KEY = "";
-    private static final String API = "https://v3.football.api-sports.io/fixtures";
+    private static final String G365 =
+            "https://webws.365scores.com/web/games/?appTypeId=5&langId=27&timezoneName=Africa/Cairo&competitions=";
     private static final String ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/";
 
     private static final Map<String, List<Models.MatchItem>> cache = new HashMap<String, List<Models.MatchItem>>();
@@ -36,76 +34,80 @@ public class MatchRepo {
 
     public static List<Models.MatchItem> matches(String date, boolean force) throws Exception {
         Long at = cacheAt.get(date);
-        if (!force && at != null && System.currentTimeMillis() - at < 3 * 60 * 1000L) {
+        if (!force && at != null && System.currentTimeMillis() - at < 2 * 60 * 1000L) {
             return cache.get(date);
         }
         List<Models.MatchItem> out = new ArrayList<Models.MatchItem>();
-        try {
-            out.addAll(fromApi(date));
-        } catch (Exception ignored) {
-        }
-        for (String[] pair : Teams.ESPN) {
+        String d = date.substring(8, 10) + "/" + date.substring(5, 7) + "/" + date.substring(0, 4);
+        for (String[] comp : Teams.MATCH_COMPS) {
             try {
-                out.addAll(fromEspn(pair[0], pair[1], date));
-            } catch (Exception ignored) {
+                out.addAll(from365(comp[0], comp[1], comp[2], d));
+            } catch (Exception e) {
+                android.util.Log.w("Kora", "365 " + comp[1] + " fail: " + e);
+            }
+        }
+        if (out.isEmpty()) {
+            android.util.Log.w("Kora", "365 empty, falling back to ESPN");
+            for (String[] pair : Teams.ESPN) {
+                try {
+                    out.addAll(fromEspn(pair[0], pair[1], date));
+                } catch (Exception ignored) {
+                }
             }
         }
         Collections.sort(out, new Comparator<Models.MatchItem>() {
             public int compare(Models.MatchItem a, Models.MatchItem b) {
-                int la = indexOf(a.leagueId), lb = indexOf(b.leagueId);
+                int la = compOrder(a.leagueId), lb = compOrder(b.leagueId);
                 if (la != lb) return la - lb;
                 return Long.compare(a.kickoff, b.kickoff);
             }
         });
         cache.put(date, out);
         cacheAt.put(date, System.currentTimeMillis());
+        android.util.Log.i("Kora", "matches " + date + ": " + out.size());
         return out;
     }
 
-    private static int indexOf(int leagueId) {
-        for (int i = 0; i < Teams.LEAGUE_IDS.length; i++) if (Teams.LEAGUE_IDS[i] == leagueId) return i;
+    private static int compOrder(int id) {
+        for (int i = 0; i < Teams.MATCH_COMPS.length; i++) {
+            if (Integer.parseInt(Teams.MATCH_COMPS[i][0]) == id) return i;
+        }
         return 99;
     }
 
-    private static List<Models.MatchItem> fromApi(String date) throws Exception {
-        Map<String, String> h = new HashMap<String, String>();
-        h.put("x-apisports-key", API_KEY);
-        String body = Net.get(API + "?date=" + date, h);
-        JSONArray arr = new JSONObject(body).optJSONArray("response");
+    private static List<Models.MatchItem> from365(String id, String nameAr, String group, String date)
+            throws Exception {
+        String url = G365 + id + "&startDate=" + date + "&endDate=" + date;
+        JSONObject root = new JSONObject(Net.get(url));
+        JSONArray games = root.optJSONArray("games");
         List<Models.MatchItem> out = new ArrayList<Models.MatchItem>();
-        if (arr == null) return out;
-        for (int i = 0; i < arr.length(); i++) {
-            JSONObject f = arr.optJSONObject(i);
-            if (f == null) continue;
-            JSONObject lg = f.optJSONObject("league");
-            int lid = lg != null ? lg.optInt("id") : 0;
-            if (Teams.leagueName(lid) == null) continue;
+        if (games == null) return out;
+        int lid = Integer.parseInt(id);
+        for (int i = 0; i < games.length(); i++) {
+            JSONObject g = games.optJSONObject(i);
+            if (g == null) continue;
+            JSONObject h = g.optJSONObject("homeCompetitor");
+            JSONObject a = g.optJSONObject("awayCompetitor");
+            if (h == null || a == null) continue;
             Models.MatchItem m = new Models.MatchItem();
             m.leagueId = lid;
-            m.leagueName = Teams.leagueName(lid);
-            JSONObject teams = f.optJSONObject("teams");
-            JSONObject home = teams != null ? teams.optJSONObject("home") : null;
-            JSONObject away = teams != null ? teams.optJSONObject("away") : null;
-            m.home = home != null ? home.optString("name") : "";
-            m.away = away != null ? away.optString("name") : "";
-            m.homeAr = Teams.ar(m.home);
-            m.awayAr = Teams.ar(m.away);
-            JSONObject goals = f.optJSONObject("goals");
-            if (goals != null && !goals.isNull("home")) m.homeScore = goals.optInt("home", -1);
-            if (goals != null && !goals.isNull("away")) m.awayScore = goals.optInt("away", -1);
-            JSONObject fx = f.optJSONObject("fixture");
-            if (fx != null) {
-                String ds = fx.optString("date");
-                m.kickoff = iso(ds);
-                JSONObject st = fx.optJSONObject("status");
-                if (st != null) {
-                    m.status = st.optString("short");
-                    m.statusLong = st.optString("long");
-                    m.elapsed = st.isNull("elapsed") ? -1 : st.optInt("elapsed", -1);
-                }
-            }
-            m.live = isLive(m.status);
-            m.finished = isFinished(m.status);
+            m.leagueName = nameAr;
+            m.group = group;
+            m.home = h.optString("name");
+            m.away = a.optString("name");
+            m.homeAr = m.home;
+            m.awayAr = m.away;
+            double hs = h.optDouble("score", -1);
+            double as = a.optDouble("score", -1);
+            if (hs >= 0) m.homeScore = (int) hs;
+            if (as >= 0) m.awayScore = (int) as;
+            m.kickoff = iso(g.optString("startTime"));
+            int sg = g.optInt("statusGroup", 2);
+            m.statusLong = g.optString("statusText");
+            m.live = sg == 3;
+            m.finished = sg == 4 || sg == 5;
+            double gt = g.optDouble("gameTime", -1);
+            m.elapsed = gt >= 0 ? (int) gt : -1;
             out.add(m);
         }
         return out;
@@ -123,14 +125,14 @@ public class MatchRepo {
             if (e == null) continue;
             Models.MatchItem m = new Models.MatchItem();
             m.leagueId = lid;
-            m.leagueName = Teams.leagueName(lid);
+            m.leagueName = Teams.leagueName(lid) != null ? Teams.leagueName(lid) : "";
+            m.group = "أوروبي";
             m.kickoff = iso(e.optString("date"));
             JSONObject st = e.optJSONObject("status");
             JSONObject type = st != null ? st.optJSONObject("type") : null;
             if (type != null) {
-                m.status = type.optString("state");
-                m.statusLong = type.optString("shortDetail");
                 m.finished = type.optBoolean("completed");
+                m.live = "in".equals(type.optString("state"));
             }
             JSONArray comps = e.optJSONArray("competitions");
             if (comps != null && comps.length() > 0) {
@@ -154,39 +156,12 @@ public class MatchRepo {
             }
             m.homeAr = Teams.ar(m.home);
             m.awayAr = Teams.ar(m.away);
-            m.live = "in".equals(m.status);
-            if (m.live && m.statusLong != null) m.elapsed = minutes(m.statusLong);
             out.add(m);
         }
         return out;
     }
 
-    private static int minutes(String s) {
-        try {
-            StringBuilder d = new StringBuilder();
-            for (int i = 0; i < s.length(); i++) {
-                char c = s.charAt(i);
-                if (c >= '0' && c <= '9') d.append(c);
-                else if (d.length() > 0) break;
-            }
-            return d.length() > 0 ? Integer.parseInt(d.toString()) : -1;
-        } catch (Exception e) {
-            return -1;
-        }
-    }
-
-    private static boolean isLive(String s) {
-        if (s == null) return false;
-        return s.equals("1H") || s.equals("2H") || s.equals("HT") || s.equals("ET") || s.equals("P")
-                || s.equals("LIVE") || s.equals("BT") || s.equals("PEN");
-    }
-
-    private static boolean isFinished(String s) {
-        if (s == null) return false;
-        return s.equals("FT") || s.equals("AET") || s.equals("PEN") || s.equals("AWD") || s.equals("WO");
-    }
-
-    /** Parses ESPN's "2026-12-05T12:30Z" and api-football's "...:00+02:00" shapes. */
+    /** Parses ESPN's "2026-12-05T12:30Z" and 365scores' "...T14:30:00+02:00". */
     private static long iso(String s) {
         if (s == null) return 0;
         String t = s.trim();

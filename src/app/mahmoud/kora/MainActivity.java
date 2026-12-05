@@ -351,6 +351,7 @@ public class MainActivity extends Activity {
     private class MatchesPage {
         final LinearLayout root = new LinearLayout(MainActivity.this);
         final StatePanel panel;
+        final TextView summary;
         final ListView list;
         final TextView c0, c1, c2;
         int day = 0;
@@ -376,6 +377,14 @@ public class MainActivity extends Activity {
             bar.addView(c2);
             hs.addView(bar);
             root.addView(hs);
+
+            summary = new TextView(MainActivity.this);
+            summary.setTextColor(getResources().getColor(R.color.textDim));
+            summary.setTextSize(11);
+            summary.setPadding(Ui.dp(MainActivity.this, 18), Ui.dp(MainActivity.this, 6),
+                    Ui.dp(MainActivity.this, 18), Ui.dp(MainActivity.this, 2));
+            summary.setVisibility(View.GONE);
+            root.addView(summary);
 
             panel = new StatePanel(MainActivity.this, "تحديث", new View.OnClickListener() {
                 public void onClick(View v) {
@@ -436,10 +445,13 @@ public class MainActivity extends Activity {
                             public void run() {
                                 String label = d == -1 ? "أمس" : d == 0 ? "النهاردة" : "بكرة";
                                 if (items.isEmpty()) {
+                                    summary.setVisibility(View.GONE);
                                     list.setAdapter(null);
-                                    panel.message("مفيش مباريات في الدوري المصري والدوريات الكبيرة " + label + ".", true);
+                                    panel.message("مفيش مباريات " + label + " في الدوريات اللي بنغطيها.", true);
                                 } else {
                                     panel.hide();
+                                    summary.setText(items.size() + " مباراة " + label + " · بتوقيت القاهرة");
+                                    summary.setVisibility(View.VISIBLE);
                                     list.setAdapter(new MatchAdapter(MainActivity.this, items, true));
                                 }
                             }
