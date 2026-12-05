@@ -200,26 +200,35 @@ public class MatchDetailActivity extends Activity {
         mid.setGravity(Gravity.CENTER);
         mid.setLayoutParams(new LinearLayout.LayoutParams(dp(104), LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        TextView big = new TextView(this);
-        big.setGravity(Gravity.CENTER);
-        big.setTypeface(null, Typeface.BOLD);
         if (live || fin) {
-            String hsx = hs >= 0 ? String.valueOf(hs) : "-";
-            String asx = as >= 0 ? String.valueOf(as) : "-";
-            // RTL: the home team sits on the right, so its score goes on the right of the dash
-            big.setText(asx + " - " + hsx);
-            big.setTextSize(28);
-            big.setTextColor(getResources().getColor(R.color.text));
-        } else if (kickoff > 0) {
-            big.setText(Ui.timeAr(kickoff));
-            big.setTextSize(15);
-            big.setTextColor(getResources().getColor(R.color.text));
+            // Home team sits on the right, so its score is the first child: no bidi reordering.
+            LinearLayout sc = new LinearLayout(this);
+            sc.setOrientation(LinearLayout.HORIZONTAL);
+            sc.setGravity(Gravity.CENTER);
+            sc.addView(bigNum(hs));
+            TextView dash = new TextView(this);
+            dash.setText("-");
+            dash.setTextSize(22);
+            dash.setPadding(dp(7), 0, dp(7), 0);
+            dash.setTextColor(getResources().getColor(R.color.textDim));
+            sc.addView(dash);
+            sc.addView(bigNum(as));
+            mid.addView(sc);
         } else {
-            big.setText("—");
-            big.setTextSize(20);
-            big.setTextColor(getResources().getColor(R.color.textDim));
+            TextView big = new TextView(this);
+            big.setGravity(Gravity.CENTER);
+            big.setTypeface(null, Typeface.BOLD);
+            if (kickoff > 0) {
+                big.setText(Ui.timeAr(kickoff));
+                big.setTextSize(15);
+                big.setTextColor(getResources().getColor(R.color.text));
+            } else {
+                big.setText("—");
+                big.setTextSize(20);
+                big.setTextColor(getResources().getColor(R.color.textDim));
+            }
+            mid.addView(big);
         }
-        mid.addView(big);
 
         TextView chip = new TextView(this);
         chip.setTextSize(10.5f);
@@ -275,6 +284,17 @@ public class MatchDetailActivity extends Activity {
             ui.removeCallbacks(tick);
             ui.postDelayed(tick, 30000);
         }
+    }
+
+    private TextView bigNum(int v) {
+        TextView t = new TextView(this);
+        t.setText(v >= 0 ? String.valueOf(v) : "-");
+        t.setTextSize(28);
+        t.setTypeface(null, Typeface.BOLD);
+        t.setTextColor(getResources().getColor(R.color.text));
+        t.setGravity(Gravity.CENTER);
+        t.setMinWidth(dp(26));
+        return t;
     }
 
     private TextView teamName(String name) {

@@ -62,6 +62,17 @@ public class MatchAdapter extends BaseAdapter {
         return getItemViewType(position) == TYPE_MATCH;
     }
 
+    private TextView scoreNum(int v) {
+        TextView t = new TextView(c);
+        t.setText(v >= 0 ? String.valueOf(v) : "-");
+        t.setTextSize(17);
+        t.setTypeface(null, Typeface.BOLD);
+        t.setTextColor(c.getResources().getColor(R.color.text));
+        t.setGravity(Gravity.CENTER);
+        t.setMinWidth(Ui.dp(c, 16));
+        return t;
+    }
+
     public View getView(int pos, View convert, ViewGroup parent) {
         Object o = rows.get(pos);
         if (o instanceof String) {
@@ -135,28 +146,37 @@ public class MatchAdapter extends BaseAdapter {
         mid.setGravity(Gravity.CENTER);
         mid.setLayoutParams(new LinearLayout.LayoutParams(Ui.dp(c, 104), LinearLayout.LayoutParams.WRAP_CONTENT));
 
-        TextView score = new TextView(c);
         if (m.finished || m.live) {
-            String hs = m.homeScore >= 0 ? String.valueOf(m.homeScore) : "-";
-            String as = m.awayScore >= 0 ? String.valueOf(m.awayScore) : "-";
-            // RTL: the home team sits on the right, so its score goes on the right of the dash
-            score.setText(as + " - " + hs);
-            score.setTextSize(17);
-            score.setTypeface(null, Typeface.BOLD);
-            score.setTextColor(c.getResources().getColor(R.color.text));
+            // Home team sits on the right, so its score is the first child: no bidi reordering.
+            LinearLayout sc = new LinearLayout(c);
+            sc.setOrientation(LinearLayout.HORIZONTAL);
+            sc.setGravity(Gravity.CENTER);
+            sc.addView(scoreNum(m.homeScore));
+            TextView dash = new TextView(c);
+            dash.setText("-");
+            dash.setTextSize(15);
+            dash.setPadding(Ui.dp(c, 6), 0, Ui.dp(c, 6), 0);
+            dash.setTextColor(c.getResources().getColor(R.color.textDim));
+            sc.addView(dash);
+            sc.addView(scoreNum(m.awayScore));
+            mid.addView(sc);
         } else if (m.timeUnconfirmed) {
+            TextView score = new TextView(c);
             score.setText("—");
             score.setTextSize(16);
             score.setTypeface(null, Typeface.BOLD);
             score.setTextColor(c.getResources().getColor(R.color.textDim));
+            score.setGravity(Gravity.CENTER);
+            mid.addView(score);
         } else {
+            TextView score = new TextView(c);
             score.setText(Ui.timeAr(m.kickoff));
             score.setTextSize(13.5f);
             score.setTypeface(null, Typeface.BOLD);
             score.setTextColor(c.getResources().getColor(R.color.text));
+            score.setGravity(Gravity.CENTER);
+            mid.addView(score);
         }
-        score.setGravity(Gravity.CENTER);
-        mid.addView(score);
 
         TextView st = new TextView(c);
         st.setTextSize(10);
