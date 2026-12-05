@@ -1,29 +1,30 @@
-# v1.9 DELIVERED (18:04 Dec 5) - one open bug
+# v1.10 built and pushed (18:12 Dec 5) - needs emulator verification, then Drive upload
 
-Drive file updated (same id 1hjeaeGtAjfhNTT1nE7R2Lp5PXZ3u5nv7) with
-build/kora-1.9-release.apk (versionCode 12, versionName 1.9), cert 28d391bf...
-Verified on emulator (run 578621c9, 0 FATAL): crests on match cards + standings
-(names now one line), TV channel from yallakora, countdown, fixtures screen
-(123 matches for the Egyptian league, grouped by round).
+Local APK: build/kora-1.10-release.apk (versionCode 13, versionName 1.10), signed
+with keys/kora-release.jks (cert 28d391bf...). Pushed as commit 3db16eb6; the
+emulator run is 47540696830.
 
-## OPEN BUG: Mac Allister name still shows the feed spelling
-The transfers row still reads "اليكسيس ماك اليستر" although:
-- the feed string is byte-identical to the FIX key (verified: 18 chars,
-  U+0627 U+0644 U+064A ... from transfers/?competitions=552,7 -> athletes[].name)
-- PlayersAr.fix is called at TransfersRepo.java:98 and the adapter prints it.player
-- the pushed repo source contains FIX/FIXN/FIXK/byTokens/byFragment (verified)
-- a standalone JVM test returns the corrected name for the exact key
+## What it adds (user complaint: African competitions missing)
+- Teams.MATCH_COMPS now also has 627 الكونفدرالية الأفريقية, 5581 كأس السوبر
+  الأفريقي, 5595 كأس السوبر المصري. Tomorrow 6 Dec: الأهلي × كارا 18:00 in 627,
+  حوريا × بيراميدز 18:00 in 624 (verified from the feed).
+- Competition crests in the league header rows (CompLogos fetches the competitions
+  list once, Logos.competition builds .../v{ver}/Competitions/{id}).
+- Crest fallback: a gold letter circle sits behind every team crest, so a failed
+  image never leaves an empty box.
+- Card chevron changed from "❮" to "‹" (Xiaomi fonts may render the old glyph as a
+  big orange emoji; the user's screenshot showed a giant arrow near the countdown).
 
-So the value reaching the TextView is not the one being fixed. Next step: build a
-debug APK that logs the raw string (Log.i("Kora","raw=[" + pl + "] cp=" + dump))
-inside TransfersRepo before the fix, push, then read the CI logcat artifact
-(logcat_app.txt) to see the actual runtime bytes. Do NOT claim it fixed until the
-screenshot shows "أليكسيس ماك أليستر".
+## Verify in run 47540696830
+- shots/03i_tomorrow.png must show الأهلي × كارا (Confederation) with crests.
+- shots/03_matches.png for the chevron and crest fallback.
+- logcat_app.txt: no FATAL.
 
-## Build/push reminders
-- Build: export PATH=/home/sandbox/jdk-17.0.21.1+2/bin:/home/sandbox/sdk/build-tools/34.0.0:$PATH
-  ANDROID_HOME=/home/sandbox/sdk VERSION_CODE=12 VERSION_NAME=1.9 ./ci_build.sh
-- Sign: apksigner --ks keys/kora-release.jks (pass in keys/pass.txt)
-- Push: python3 /tmp/push_generic.py /home/sandbox/kora-app kora-test "<msg>"
-- GitHub API: -H "User-Agent: kora-build"; /actions endpoints 404 intermittently,
-  retry. Artifact zip: capture the 302 without -L, then curl -L the blob URL.
+## Then
+Upload build/kora-1.10-release.apk over Drive file 1hjeaeGtAjfhNTT1nE7R2Lp5PXZ3u5nv7
+and report to main with 03i_tomorrow.png attached.
+
+## Still open (low priority)
+Mac Allister still renders the feed spelling in transfers; a debug build that logs
+the raw name under the Kora tag was pushed earlier (78f41e60) but its logcat was
+never read. Check logcat_app.txt for "raw=[" lines in any run's artifact.
