@@ -59,6 +59,7 @@ public class StandingsRepo {
             Models.StandingRow row = new Models.StandingRow();
             row.team = comp != null ? comp.optString("name") : "";
             row.teamAr = Teams.arabize(row.team);
+            if (comp != null) row.logo = Logos.team(comp.optInt("id", 0), comp.optInt("imageVersion", 0));
             row.rank = r.optInt("position", i + 1);
             row.played = r.optInt("gamePlayed", 0);
             row.win = r.optInt("gamesWon", 0);

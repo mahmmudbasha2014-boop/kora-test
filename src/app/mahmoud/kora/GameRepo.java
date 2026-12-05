@@ -39,6 +39,7 @@ public class GameRepo {
         public long kickoff = 0;
         public String venue = "";
         public String referee = "";
+        public String channel = "";
         public final List<Ev> events = new ArrayList<Ev>();
 
         public boolean live() {
@@ -95,6 +96,7 @@ public class GameRepo {
         d.status = g.optString("statusText");
         d.minute = g.optString("gameTimeDisplay");
         d.kickoff = MatchRepo.iso(g.optString("startTime"));
+        d.channel = Channels.one(d.home, d.away);
 
         JSONObject v = g.optJSONObject("venue");
         if (v != null) d.venue = v.optString("name");

@@ -55,6 +55,7 @@ public class MatchRepo {
         if (out.isEmpty()) {
             android.util.Log.w("Kora", "source returned no matches for " + date);
         }
+        if (day(0).equals(date)) Channels.fill(out);
         int latin = 0;
         for (Models.MatchItem m : out) {
             if (hasLatin(m.homeAr) || hasLatin(m.awayAr)) latin++;
@@ -83,43 +84,63 @@ public class MatchRepo {
     private static List<Models.MatchItem> from365(String id, String nameAr, String group, String date)
             throws Exception {
         String url = G365 + id + "&startDate=" + date + "&endDate=" + date;
+        return fetch(url, Integer.parseInt(id), nameAr, group);
+    }
+
+    /** One competition over a date range, grouped by round: the full fixture list. */
+    public static List<Models.MatchItem> range(String id, String nameAr, String from, String to)
+            throws Exception {
+        String url = G365 + id + "&startDate=" + from + "&endDate=" + to;
+        return fetch(url, Integer.parseInt(id), nameAr, "");
+    }
+
+    private static List<Models.MatchItem> fetch(String url, int lid, String nameAr, String group)
+            throws Exception {
         JSONObject root = new JSONObject(Net.get(url));
         JSONArray games = root.optJSONArray("games");
         List<Models.MatchItem> out = new ArrayList<Models.MatchItem>();
         if (games == null) return out;
-        int lid = Integer.parseInt(id);
         for (int i = 0; i < games.length(); i++) {
             JSONObject g = games.optJSONObject(i);
             if (g == null) continue;
-            JSONObject h = g.optJSONObject("homeCompetitor");
-            JSONObject a = g.optJSONObject("awayCompetitor");
-            if (h == null || a == null) continue;
-            Models.MatchItem m = new Models.MatchItem();
-            m.leagueId = lid;
-            m.leagueName = nameAr;
-            m.group = group;
-            m.home = h.optString("name");
-            m.away = a.optString("name");
-            m.homeAr = Teams.arabize(m.home);
-            m.awayAr = Teams.arabize(m.away);
-            double hs = h.optDouble("score", -1);
-            double as = a.optDouble("score", -1);
-            if (hs >= 0) m.homeScore = (int) hs;
-            if (as >= 0) m.awayScore = (int) as;
-            m.kickoff = iso(g.optString("startTime"));
-            m.gameId = g.optLong("id", 0);
-            m.homeId = h.optInt("id", 0);
-            m.awayId = a.optInt("id", 0);
-            m.timeUnconfirmed = unconfirmed(m.kickoff);
-            int sg = g.optInt("statusGroup", 2);
-            m.statusLong = g.optString("statusText");
-            m.live = sg == 3;
-            m.finished = sg == 4 || sg == 5;
-            double gt = g.optDouble("gameTime", -1);
-            m.elapsed = gt >= 0 ? (int) gt : -1;
+            Models.MatchItem m = parse(g, lid, nameAr);
+            if (m == null) continue;
+            String rn = g.optString("roundName");
+            m.group = group.length() > 0 ? group : (rn != null && rn.length() > 0 ? rn : nameAr);
             out.add(m);
         }
         return out;
+    }
+
+    private static Models.MatchItem parse(JSONObject g, int lid, String nameAr) {
+        JSONObject h = g.optJSONObject("homeCompetitor");
+        JSONObject a = g.optJSONObject("awayCompetitor");
+        if (h == null || a == null) return null;
+        Models.MatchItem m = new Models.MatchItem();
+        m.leagueId = lid;
+        m.leagueName = nameAr;
+        m.home = h.optString("name");
+        m.away = a.optString("name");
+        m.homeAr = Teams.arabize(m.home);
+        m.awayAr = Teams.arabize(m.away);
+        double hs = h.optDouble("score", -1);
+        double as = a.optDouble("score", -1);
+        if (hs >= 0) m.homeScore = (int) hs;
+        if (as >= 0) m.awayScore = (int) as;
+        m.kickoff = iso(g.optString("startTime"));
+        m.gameId = g.optLong("id", 0);
+        m.homeId = h.optInt("id", 0);
+        m.awayId = a.optInt("id", 0);
+        m.homeLogo = Logos.team(m.homeId, h.optInt("imageVersion", 0));
+        m.awayLogo = Logos.team(m.awayId, a.optInt("imageVersion", 0));
+        m.timeUnconfirmed = unconfirmed(m.kickoff);
+        int sg = g.optInt("statusGroup", 2);
+        m.statusLong = g.optString("statusText");
+        m.live = sg == 3;
+        m.finished = sg == 4 || sg == 5;
+        double gt = g.optDouble("gameTime", -1);
+        m.elapsed = gt >= 0 ? (int) gt : -1;
+        return m;
     }
 
     private static boolean hasLatin(String s) {

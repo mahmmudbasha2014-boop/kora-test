@@ -438,6 +438,14 @@ public class MainActivity extends Activity {
         final StatePanel panel;
         final TextView summary;
         final ListView list;
+        final TextView nextUp;
+        final List<Models.MatchItem> current = new ArrayList<Models.MatchItem>();
+        final Runnable second = new Runnable() {
+            public void run() {
+                paintNextUp();
+                ui.postDelayed(this, 1000);
+            }
+        };
         final TextView[] dayChips = new TextView[7];
         final int[] DAYS = {-1, 0, 1, 2, 3, 4, 5};
         int day = 0;
@@ -468,6 +476,13 @@ public class MainActivity extends Activity {
                 dayChips[i] = ch;
                 bar.addView(ch);
             }
+            TextView allComps = makeChip("جدول البطولات");
+            allComps.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    startActivity(new Intent(MainActivity.this, FixturesActivity.class));
+                }
+            });
+            bar.addView(allComps);
             hs.addView(bar);
             root.addView(hs);
 
@@ -478,6 +493,15 @@ public class MainActivity extends Activity {
                     Ui.dp(MainActivity.this, 18), Ui.dp(MainActivity.this, 2));
             summary.setVisibility(View.GONE);
             root.addView(summary);
+
+            nextUp = new TextView(MainActivity.this);
+            nextUp.setTextColor(getResources().getColor(R.color.gold));
+            nextUp.setTextSize(12);
+            nextUp.setTypeface(null, Typeface.BOLD);
+            nextUp.setPadding(Ui.dp(MainActivity.this, 18), Ui.dp(MainActivity.this, 4),
+                    Ui.dp(MainActivity.this, 18), Ui.dp(MainActivity.this, 6));
+            nextUp.setVisibility(View.GONE);
+            root.addView(nextUp);
 
             panel = new StatePanel(MainActivity.this, "تحديث", new View.OnClickListener() {
                 public void onClick(View v) {
@@ -523,10 +547,35 @@ public class MainActivity extends Activity {
         void startTicker() {
             ui.removeCallbacks(tick);
             ui.postDelayed(tick, 60000);
+            ui.removeCallbacks(second);
+            ui.post(second);
         }
 
         void stopTicker() {
             ui.removeCallbacks(tick);
+            ui.removeCallbacks(second);
+        }
+
+        /** Counts down to the next kickoff in the list that is on screen. */
+        void paintNextUp() {
+            Models.MatchItem next = null;
+            long now = System.currentTimeMillis();
+            for (Models.MatchItem m : current) {
+                if (m.kickoff <= now || m.live || m.finished) continue;
+                if (next == null || m.kickoff < next.kickoff) next = m;
+            }
+            if (next == null) {
+                nextUp.setVisibility(View.GONE);
+                return;
+            }
+            long left = next.kickoff - now;
+            long h = left / 3600000L;
+            long mn = (left / 60000L) % 60;
+            long s = (left / 1000L) % 60;
+            String pad = (mn < 10 ? "0" : "") + mn + ":" + (s < 10 ? "0" : "") + s;
+            String when = h > 0 ? (h + ":" + pad) : pad;
+            nextUp.setText("المباراة الجاية: " + next.homeAr + " × " + next.awayAr + " — بعد " + when);
+            nextUp.setVisibility(View.VISIBLE);
         }
 
         void reload() {
@@ -549,6 +598,9 @@ public class MainActivity extends Activity {
                                     panel.hide();
                                     summary.setText(items.size() + " مباراة " + label + " · بتوقيت القاهرة");
                                     summary.setVisibility(View.VISIBLE);
+                                    current.clear();
+                                    current.addAll(items);
+                                    paintNextUp();
                                     list.setAdapter(new MatchAdapter(MainActivity.this, items, true));
                                 }
                             }

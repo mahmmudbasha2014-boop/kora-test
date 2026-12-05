@@ -6,6 +6,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -60,6 +61,14 @@ public class StandingsAdapter extends BaseAdapter {
             rank.setTypeface(null, Typeface.BOLD);
         }
         row.addView(rank);
+        if (!head) {
+            ImageView crest = new ImageView(c);
+            int px = Ui.dp(c, 20);
+            crest.setLayoutParams(new LinearLayout.LayoutParams(px, px));
+            crest.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            if (r.logo != null && r.logo.length() > 0) ImgLoader.load(crest, r.logo, r.logo.hashCode());
+            row.addView(crest);
+        }
         TextView name = cell(head ? "الفريق" : r.teamAr, 0, head, true);
         if (fav) {
             name.setTextColor(c.getResources().getColor(R.color.gold));

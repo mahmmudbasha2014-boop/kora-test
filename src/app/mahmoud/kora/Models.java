@@ -19,6 +19,8 @@ public class Models {
         public long gameId = 0;
         public int homeId = 0;
         public int awayId = 0;
+        public String homeLogo = "";
+        public String awayLogo = "";
         public int leagueId = 0;
         public String leagueName = "";
         public String group = "";
@@ -35,10 +37,14 @@ public class Models {
         public boolean timeUnconfirmed = false;
         public boolean live = false;
         public boolean finished = false;
+        public String channel = "";
+        public String stadium = "";
+        public String referee = "";
     }
 
     public static class StandingRow {
         public int rank = 0;
+        public String logo = "";
         public String team = "";
         public String teamAr = "";
         public int played = 0;

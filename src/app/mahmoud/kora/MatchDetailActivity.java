@@ -365,6 +365,7 @@ public class MatchDetailActivity extends Activity {
         String league = leagueName;
         if (d != null && d.round.length() > 0) league = league.length() > 0 ? league + " · " + d.round : d.round;
         if (league.length() > 0) card.addView(infoRow("البطولة", league));
+        if (d != null && d.channel.length() > 0) card.addView(infoRow("القناة الناقلة", d.channel));
         if (d != null && d.venue.length() > 0) card.addView(infoRow("الملعب", d.venue));
         if (d != null && d.referee.length() > 0) card.addView(infoRow("الحكم", d.referee));
         if (kickoff > 0) {

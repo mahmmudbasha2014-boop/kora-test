@@ -6,6 +6,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.BaseAdapter;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -131,15 +132,7 @@ public class MatchAdapter extends BaseAdapter {
         boolean favHome = Store.isFavourite(c, m.home);
         boolean favAway = Store.isFavourite(c, m.away);
 
-        TextView home = new TextView(c);
-        home.setText(m.homeAr);
-        home.setTextSize(14);
-        home.setGravity(Gravity.CENTER);
-        home.setMaxLines(2);
-        home.setTextColor(c.getResources().getColor(favHome ? R.color.gold : R.color.text));
-        home.setTypeface(null, favHome ? Typeface.BOLD : Typeface.NORMAL);
-        home.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        card.addView(home);
+        card.addView(teamCell(m.homeAr, m.homeLogo, favHome));
 
         LinearLayout mid = new LinearLayout(c);
         mid.setOrientation(LinearLayout.VERTICAL);
@@ -201,17 +194,18 @@ public class MatchAdapter extends BaseAdapter {
             st.setTextColor(c.getResources().getColor(R.color.textDim));
         }
         mid.addView(st);
+        if (m.channel != null && m.channel.length() > 0 && !m.live && !m.finished) {
+            TextView tv = new TextView(c);
+            tv.setText(m.channel);
+            tv.setTextSize(8.5f);
+            tv.setGravity(Gravity.CENTER);
+            tv.setTextColor(c.getResources().getColor(R.color.textDim));
+            tv.setMaxLines(1);
+            mid.addView(tv);
+        }
         card.addView(mid);
 
-        TextView away = new TextView(c);
-        away.setText(m.awayAr);
-        away.setTextSize(14);
-        away.setGravity(Gravity.CENTER);
-        away.setMaxLines(2);
-        away.setTextColor(c.getResources().getColor(favAway ? R.color.gold : R.color.text));
-        away.setTypeface(null, favAway ? Typeface.BOLD : Typeface.NORMAL);
-        away.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        card.addView(away);
+        card.addView(teamCell(m.awayAr, m.awayLogo, favAway));
 
         TextView arrow = new TextView(c);
         arrow.setText("❮");
@@ -224,5 +218,35 @@ public class MatchAdapter extends BaseAdapter {
         card.addView(arrow);
 
         return card;
+    }
+
+    /** Crest above the club name, so every match row carries both teams' badges. */
+    private LinearLayout teamCell(String name, String logo, boolean fav) {
+        LinearLayout col = new LinearLayout(c);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setGravity(Gravity.CENTER);
+        col.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        if (logo != null && logo.length() > 0) {
+            ImageView iv = new ImageView(c);
+            int px = Ui.dp(c, 30);
+            iv.setLayoutParams(new LinearLayout.LayoutParams(px, px));
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            iv.setAdjustViewBounds(false);
+            ImgLoader.load(iv, logo, logo.hashCode());
+            col.addView(iv);
+        }
+        TextView t = new TextView(c);
+        t.setText(name);
+        t.setTextSize(13);
+        t.setGravity(Gravity.CENTER);
+        t.setMaxLines(2);
+        t.setTextColor(c.getResources().getColor(fav ? R.color.gold : R.color.text));
+        t.setTypeface(null, fav ? Typeface.BOLD : Typeface.NORMAL);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = Ui.dp(c, 4);
+        t.setLayoutParams(tlp);
+        col.addView(t);
+        return col;
     }
 }
