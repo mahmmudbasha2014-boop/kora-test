@@ -63,13 +63,29 @@ public class MatchAdapter extends BaseAdapter {
     public View getView(int pos, View convert, ViewGroup parent) {
         Object o = rows.get(pos);
         if (o instanceof String) {
+            LinearLayout head = new LinearLayout(c);
+            head.setOrientation(LinearLayout.HORIZONTAL);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            head.setPadding(Ui.dp(c, 18), Ui.dp(c, 16), Ui.dp(c, 18), Ui.dp(c, 4));
+            View bar = new View(c);
+            LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(Ui.dp(c, 3), Ui.dp(c, 14));
+            blp.setMarginEnd(Ui.dp(c, 8));
+            bar.setLayoutParams(blp);
+            bar.setBackgroundColor(c.getResources().getColor(R.color.gold));
+            head.addView(bar);
             TextView h = new TextView(c);
             h.setText((String) o);
-            h.setTextColor(c.getResources().getColor(R.color.accent));
+            h.setTextColor(c.getResources().getColor(R.color.gold));
             h.setTextSize(13);
             h.setTypeface(null, Typeface.BOLD);
-            h.setPadding(Ui.dp(c, 18), Ui.dp(c, 16), Ui.dp(c, 18), Ui.dp(c, 6));
-            return h;
+            head.addView(h);
+            View line = new View(c);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(0, Ui.dp(c, 1), 1f);
+            llp.setMarginStart(Ui.dp(c, 10));
+            line.setLayoutParams(llp);
+            line.setBackgroundColor(c.getResources().getColor(R.color.divider));
+            head.addView(line);
+            return head;
         }
         Models.MatchItem m = (Models.MatchItem) o;
         LinearLayout card = new LinearLayout(c);
@@ -90,7 +106,7 @@ public class MatchAdapter extends BaseAdapter {
         home.setTextSize(14);
         home.setGravity(Gravity.CENTER);
         home.setMaxLines(2);
-        home.setTextColor(c.getResources().getColor(favHome ? R.color.accent : R.color.text));
+        home.setTextColor(c.getResources().getColor(favHome ? R.color.gold : R.color.text));
         home.setTypeface(null, favHome ? Typeface.BOLD : Typeface.NORMAL);
         home.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         card.addView(home);
@@ -123,8 +139,10 @@ public class MatchAdapter extends BaseAdapter {
         if (m.live) {
             String min = m.elapsed > 0 ? " " + m.elapsed + "'" : "";
             st.setText("مباشر" + min);
-            st.setTextColor(c.getResources().getColor(R.color.live));
+            st.setTextColor(0xFFFFFFFF);
             st.setTypeface(null, Typeface.BOLD);
+            st.setBackgroundResource(R.drawable.bg_live);
+            st.setPadding(Ui.dp(c, 8), Ui.dp(c, 2), Ui.dp(c, 8), Ui.dp(c, 3));
         } else if (m.finished) {
             st.setText("انتهت");
             st.setTextColor(c.getResources().getColor(R.color.textDim));
@@ -140,7 +158,7 @@ public class MatchAdapter extends BaseAdapter {
         away.setTextSize(14);
         away.setGravity(Gravity.CENTER);
         away.setMaxLines(2);
-        away.setTextColor(c.getResources().getColor(favAway ? R.color.accent : R.color.text));
+        away.setTextColor(c.getResources().getColor(favAway ? R.color.gold : R.color.text));
         away.setTypeface(null, favAway ? Typeface.BOLD : Typeface.NORMAL);
         away.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         card.addView(away);

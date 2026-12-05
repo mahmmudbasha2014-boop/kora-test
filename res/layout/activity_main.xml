@@ -58,9 +58,14 @@
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
             android:text="فريقي ★"
-            android:textColor="@color/accent"
+            android:textColor="@color/gold"
             android:textSize="12sp" />
     </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/divider" />
 
     <FrameLayout
         android:id="@+id/content"
@@ -99,7 +104,7 @@
                 android:layout_width="18dp"
                 android:layout_height="3dp"
                 android:layout_marginTop="4dp"
-                android:background="@color/primary" />
+                android:background="@color/gold" />
         </LinearLayout>
 
         <LinearLayout
@@ -124,7 +129,7 @@
                 android:layout_width="18dp"
                 android:layout_height="3dp"
                 android:layout_marginTop="4dp"
-                android:background="@color/primary"
+                android:background="@color/gold"
                 android:visibility="invisible" />
         </LinearLayout>
 
@@ -150,7 +155,7 @@
                 android:layout_width="18dp"
                 android:layout_height="3dp"
                 android:layout_marginTop="4dp"
-                android:background="@color/primary"
+                android:background="@color/gold"
                 android:visibility="invisible" />
         </LinearLayout>
     </LinearLayout>

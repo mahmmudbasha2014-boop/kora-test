@@ -9,9 +9,7 @@ import android.widget.BaseAdapter;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-import java.util.List;
-
-/** League table rows with a fixed header row. */
+/** League table: gold header row, alternating rows, favourite team highlighted. */
 public class StandingsAdapter extends BaseAdapter {
 
     private final Context c;
@@ -42,24 +40,44 @@ public class StandingsAdapter extends BaseAdapter {
     public View getView(int pos, View convert, ViewGroup parent) {
         boolean head = pos == 0;
         Models.StandingRow r = head ? null : table.rows.get(pos - 1);
+        boolean fav = !head && Store.isFavourite(c, r.team);
+
         LinearLayout row = new LinearLayout(c);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(Ui.dp(c, 10), Ui.dp(c, head ? 8 : 11), Ui.dp(c, 10), Ui.dp(c, head ? 8 : 11));
+        row.setPadding(Ui.dp(c, 12), Ui.dp(c, head ? 10 : 12), Ui.dp(c, 12), Ui.dp(c, head ? 10 : 12));
         if (head) {
             row.setBackgroundColor(c.getResources().getColor(R.color.surface2));
-        } else if (Store.isFavourite(c, r.team)) {
-            row.setBackgroundColor(c.getResources().getColor(R.color.surface2));
+        } else if (fav) {
+            row.setBackgroundColor(0xFF26183D);
+        } else if (pos % 2 == 0) {
+            row.setBackgroundColor(0xFF170F28);
         }
 
-        row.addView(cell(head ? "#" : String.valueOf(r.rank), 28, head, false));
-        row.addView(cell(head ? "الفريق" : r.teamAr, 0, head, true));
+        TextView rank = cell(head ? "#" : String.valueOf(r.rank), 30, head, false);
+        if (!head) {
+            rank.setTextColor(c.getResources().getColor(fav ? R.color.gold : R.color.textDim));
+            rank.setTypeface(null, Typeface.BOLD);
+        }
+        row.addView(rank);
+        TextView name = cell(head ? "الفريق" : r.teamAr, 0, head, true);
+        if (fav) {
+            name.setTextColor(c.getResources().getColor(R.color.gold));
+            name.setTypeface(null, Typeface.BOLD);
+        }
+        row.addView(name);
         row.addView(cell(head ? "ل" : String.valueOf(r.played), 30, head, false));
         row.addView(cell(head ? "ف" : String.valueOf(r.win), 30, head, false));
         row.addView(cell(head ? "ت" : String.valueOf(r.draw), 30, head, false));
         row.addView(cell(head ? "خ" : String.valueOf(r.loss), 30, head, false));
-        row.addView(cell(head ? "+/-" : (r.gd > 0 ? "+" + r.gd : String.valueOf(r.gd)), 42, head, false));
-        row.addView(cell(head ? "نقاط" : String.valueOf(r.points), 44, head, false));
+        row.addView(cell(head ? "+/-" : (r.gd > 0 ? "+" + r.gd : String.valueOf(r.gd)), 44, head, false));
+        TextView pts = cell(head ? "نقاط" : String.valueOf(r.points), 46, head, false);
+        if (!head) {
+            pts.setTextColor(c.getResources().getColor(R.color.gold));
+            pts.setTypeface(null, Typeface.BOLD);
+            pts.setTextSize(14);
+        }
+        row.addView(pts);
         return row;
     }
 
@@ -68,12 +86,8 @@ public class StandingsAdapter extends BaseAdapter {
         t.setText(text);
         t.setTextSize(head ? 11 : 13);
         t.setGravity(wide ? Gravity.START : Gravity.CENTER);
-        if (head) {
-            t.setTextColor(c.getResources().getColor(R.color.textDim));
-        } else {
-            t.setTextColor(c.getResources().getColor("points".equals(text) ? R.color.text : R.color.text));
-        }
-        if (head || "نقاط".equals(text)) t.setTypeface(null, Typeface.BOLD);
+        t.setTextColor(c.getResources().getColor(head ? R.color.gold : R.color.text));
+        if (head) t.setTypeface(null, Typeface.BOLD);
         if (wide) {
             t.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
             t.setPadding(Ui.dp(c, 6), 0, Ui.dp(c, 4), 0);

@@ -187,17 +187,27 @@ public class MainActivity extends Activity {
 
     private class NewsPage {
         final LinearLayout root = new LinearLayout(MainActivity.this);
-        final TextView status;
+        final StatePanel panel;
         final ListView list;
         final TextView chipLocal, chipWorld, chipFav;
+        final HeroSlider slider;
+        final LinearLayout sectionRow;
+        final TextView feedCount;
+        final View.OnClickListener articleClick = new View.OnClickListener() {
+            public void onClick(View v) {
+                openArticle((Models.NewsItem) v.getTag());
+            }
+        };
         int mode = 0;
         long lastLoad = 0;
         boolean loaded = false;
 
         NewsPage() {
             root.setOrientation(LinearLayout.VERTICAL);
+
             HorizontalScrollView hs = new HorizontalScrollView(MainActivity.this);
             hs.setHorizontalScrollBarEnabled(false);
+            hs.setClipToPadding(false);
             LinearLayout bar = chipRow();
             chipLocal = makeChip("محلي");
             chipWorld = makeChip("عالمي");
@@ -208,12 +218,45 @@ public class MainActivity extends Activity {
             hs.addView(bar);
             root.addView(hs);
 
-            status = status("جارٍ تحميل الأخبار...");
-            root.addView(status);
+            slider = new HeroSlider(MainActivity.this);
+            root.addView(slider.root);
+
+            sectionRow = new LinearLayout(MainActivity.this);
+            sectionRow.setOrientation(LinearLayout.HORIZONTAL);
+            sectionRow.setGravity(Gravity.CENTER_VERTICAL);
+            sectionRow.setPadding(Ui.dp(MainActivity.this, 16), Ui.dp(MainActivity.this, 10),
+                    Ui.dp(MainActivity.this, 16), Ui.dp(MainActivity.this, 2));
+            sectionRow.setVisibility(View.GONE);
+            TextView label = new TextView(MainActivity.this);
+            label.setText("آخر الأخبار");
+            label.setTextColor(getResources().getColor(R.color.gold));
+            label.setTextSize(12);
+            label.setTypeface(null, Typeface.BOLD);
+            sectionRow.addView(label);
+            View line = new View(MainActivity.this);
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(0, Ui.dp(MainActivity.this, 1), 1f);
+            llp.setMarginStart(Ui.dp(MainActivity.this, 10));
+            line.setLayoutParams(llp);
+            line.setBackgroundColor(getResources().getColor(R.color.divider));
+            sectionRow.addView(line);
+            feedCount = new TextView(MainActivity.this);
+            feedCount.setTextColor(getResources().getColor(R.color.textDim));
+            feedCount.setTextSize(10.5f);
+            feedCount.setPadding(Ui.dp(MainActivity.this, 10), 0, 0, 0);
+            sectionRow.addView(feedCount);
+            root.addView(sectionRow);
+
+            panel = new StatePanel(MainActivity.this, "تحديث", new View.OnClickListener() {
+                public void onClick(View v) {
+                    reload();
+                }
+            });
+            root.addView(panel.root);
 
             list = new ListView(MainActivity.this);
             list.setDivider(null);
-            list.setPadding(0, Ui.dp(MainActivity.this, 4), 0, Ui.dp(MainActivity.this, 10));
+            list.setVisibility(View.GONE);
+            list.setPadding(0, Ui.dp(MainActivity.this, 2), 0, Ui.dp(MainActivity.this, 12));
             list.setClipToPadding(false);
             root.addView(list, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -246,7 +289,12 @@ public class MainActivity extends Activity {
         void reload() {
             loaded = true;
             lastLoad = System.currentTimeMillis();
-            status.setText("جارٍ تحميل الأخبار...");
+            slider.stopAuto();
+            slider.root.setVisibility(View.GONE);
+            sectionRow.setVisibility(View.GONE);
+            list.setVisibility(View.GONE);
+            list.setAdapter(null);
+            panel.loading("جارٍ تحميل الأخبار...");
             final int m = mode;
             pool.execute(new Runnable() {
                 public void run() {
@@ -268,25 +316,28 @@ public class MainActivity extends Activity {
                         } else {
                             filtered.addAll(items);
                         }
+                        android.util.Log.i("Kora", "news mode " + m + ": " + filtered.size() + " items");
                         ui.post(new Runnable() {
                             public void run() {
-                                list.setAdapter(new NewsAdapter(MainActivity.this, filtered, new View.OnClickListener() {
-                                    public void onClick(View v) {
-                                        openArticle((Models.NewsItem) v.getTag());
-                                    }
-                                }));
                                 if (filtered.isEmpty()) {
-                                    status.setText(m == 2 ? "مفيش أخبار عن فريقك دلوقتي. جرّب تحديث أو غيّر الفريق." : "مفيش أخبار حالياً، جرّب تحديث.");
-                                } else {
-                                    status.setText(filtered.size() + " خبر • آخر تحديث " + Ui.time(System.currentTimeMillis()));
+                                    panel.message(m == 2
+                                            ? "مفيش أخبار عن فريقك دلوقتي. جرّب تحديث أو غيّر الفريق."
+                                            : "مفيش أخبار حالياً. جرّب تحديث.", true);
+                                    return;
                                 }
+                                panel.hide();
+                                slider.setItems(filtered, articleClick, 6);
+                                feedCount.setText(filtered.size() + " خبر");
+                                sectionRow.setVisibility(View.VISIBLE);
+                                list.setAdapter(new NewsAdapter(MainActivity.this, filtered, articleClick));
+                                list.setVisibility(View.VISIBLE);
                             }
                         });
                     } catch (final Exception e) {
                         android.util.Log.e("Kora", "news fail: " + e);
                         ui.post(new Runnable() {
                             public void run() {
-                                status.setText("مشكلة في تحميل الأخبار. اتأكد من الإنترنت وجرّب تحديث.");
+                                panel.message("مشكلة في تحميل الأخبار. اتأكد من الإنترنت وجرّب تحديث.", true);
                             }
                         });
                     }
@@ -299,7 +350,7 @@ public class MainActivity extends Activity {
 
     private class MatchesPage {
         final LinearLayout root = new LinearLayout(MainActivity.this);
-        final TextView status;
+        final StatePanel panel;
         final ListView list;
         final TextView c0, c1, c2;
         int day = 0;
@@ -326,8 +377,12 @@ public class MainActivity extends Activity {
             hs.addView(bar);
             root.addView(hs);
 
-            status = status("جارٍ تحميل المباريات...");
-            root.addView(status);
+            panel = new StatePanel(MainActivity.this, "تحديث", new View.OnClickListener() {
+                public void onClick(View v) {
+                    reload();
+                }
+            });
+            root.addView(panel.root);
 
             list = new ListView(MainActivity.this);
             list.setDivider(null);
@@ -372,25 +427,28 @@ public class MainActivity extends Activity {
             loaded = true;
             lastLoad = System.currentTimeMillis();
             final int d = day;
-            status.setText("جارٍ تحميل المباريات...");
+            panel.loading("جارٍ تحميل المباريات...");
             pool.execute(new Runnable() {
                 public void run() {
                     try {
                         final List<Models.MatchItem> items = MatchRepo.matches(MatchRepo.day(d), true);
                         ui.post(new Runnable() {
                             public void run() {
-                                list.setAdapter(new MatchAdapter(MainActivity.this, items, true));
                                 String label = d == -1 ? "أمس" : d == 0 ? "النهاردة" : "بكرة";
-                                status.setText(items.isEmpty()
-                                        ? "مفيش مباريات في الدوري المصري والدوريات الكبيرة " + label + "."
-                                        : items.size() + " مباراة " + label + " • بتوقيت القاهرة");
+                                if (items.isEmpty()) {
+                                    list.setAdapter(null);
+                                    panel.message("مفيش مباريات في الدوري المصري والدوريات الكبيرة " + label + ".", true);
+                                } else {
+                                    panel.hide();
+                                    list.setAdapter(new MatchAdapter(MainActivity.this, items, true));
+                                }
                             }
                         });
                     } catch (final Exception e) {
                         android.util.Log.e("Kora", "matches fail: " + e);
                         ui.post(new Runnable() {
                             public void run() {
-                                status.setText("مشكلة في تحميل المباريات. جرّب تحديث.");
+                                panel.message("مشكلة في تحميل المباريات. جرّب تحديث.", true);
                             }
                         });
                     }
@@ -403,7 +461,7 @@ public class MainActivity extends Activity {
 
     private class StandingsPage {
         final LinearLayout root = new LinearLayout(MainActivity.this);
-        final TextView status;
+        final StatePanel panel;
         final ListView list;
         final List<TextView> chips = new ArrayList<TextView>();
         int league = 233;
@@ -431,8 +489,12 @@ public class MainActivity extends Activity {
             hs.addView(bar);
             root.addView(hs);
 
-            status = status("جارٍ تحميل الترتيب...");
-            root.addView(status);
+            panel = new StatePanel(MainActivity.this, "تحديث", new View.OnClickListener() {
+                public void onClick(View v) {
+                    reload();
+                }
+            });
+            root.addView(panel.root);
 
             list = new ListView(MainActivity.this);
             list.setDivider(null);
@@ -455,22 +517,27 @@ public class MainActivity extends Activity {
             loaded = true;
             lastLoad = System.currentTimeMillis();
             final int id = league;
-            status.setText("جارٍ تحميل الترتيب...");
+            panel.loading("جارٍ تحميل الترتيب...");
             pool.execute(new Runnable() {
                 public void run() {
                     try {
                         final Models.LeagueTable t = StandingsRepo.table(id, true);
                         ui.post(new Runnable() {
                             public void run() {
-                                list.setAdapter(new StandingsAdapter(MainActivity.this, t));
-                                status.setText(t.note.length() > 0 ? t.note : t.leagueName + " • " + t.rows.size() + " فريق");
+                                if (t.rows.isEmpty()) {
+                                    list.setAdapter(null);
+                                    panel.message(t.note.length() > 0 ? t.note : "الترتيب مش متاح دلوقتي. جرّب تاني بعد شوية.", true);
+                                } else {
+                                    panel.hide();
+                                    list.setAdapter(new StandingsAdapter(MainActivity.this, t));
+                                }
                             }
                         });
                     } catch (final Exception e) {
                         android.util.Log.e("Kora", "table fail: " + e);
                         ui.post(new Runnable() {
                             public void run() {
-                                status.setText("الترتيب مش متاح دلوقتي. جرّب تاني بعد شوية.");
+                                panel.message("الترتيب مش متاح دلوقتي. جرّب تاني بعد شوية.", true);
                             }
                         });
                     }

@@ -61,7 +61,7 @@ public class Ui {
     public static void chipState(TextView t, boolean on) {
         Context c = t.getContext();
         t.setBackgroundResource(on ? R.drawable.bg_chip_on : R.drawable.bg_chip);
-        t.setTextColor(c.getResources().getColor(on ? R.color.text : R.color.textDim));
+        t.setTextColor(on ? 0xFF1A0D30 : c.getResources().getColor(R.color.textDim));
         t.setTypeface(null, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
     }
 }

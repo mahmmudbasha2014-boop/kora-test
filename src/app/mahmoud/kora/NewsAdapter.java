@@ -1,7 +1,6 @@
 package app.mahmoud.kora;
 
 import android.content.Context;
-import android.graphics.Color;
 import android.graphics.Typeface;
 import android.view.Gravity;
 import android.view.View;
@@ -13,7 +12,7 @@ import android.widget.TextView;
 
 import java.util.List;
 
-/** News list rows: image, headline, source and time. */
+/** News rows: thumbnail, headline, source in gold and relative time. */
 public class NewsAdapter extends BaseAdapter {
 
     private final Context c;
@@ -46,14 +45,15 @@ public class NewsAdapter extends BaseAdapter {
         card.setPadding(Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10), Ui.dp(c, 10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(Ui.dp(c, 12), Ui.dp(c, 5), Ui.dp(c, 12), Ui.dp(c, 5));
+        lp.setMargins(Ui.dp(c, 14), Ui.dp(c, 5), Ui.dp(c, 14), Ui.dp(c, 5));
         card.setLayoutParams(lp);
         card.setGravity(Gravity.CENTER_VERTICAL);
 
-        if (it.image != null && it.image.length() > 4) {
+        boolean hasImage = it.image != null && it.image.length() > 4;
+        if (hasImage) {
             ImageView iv = new ImageView(c);
-            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(Ui.dp(c, 96), Ui.dp(c, 72));
-            ip.setMarginEnd(Ui.dp(c, 10));
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(Ui.dp(c, 104), Ui.dp(c, 78));
+            ip.setMarginEnd(Ui.dp(c, 12));
             iv.setLayoutParams(ip);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             iv.setBackgroundColor(c.getResources().getColor(R.color.surface2));
@@ -61,13 +61,13 @@ public class NewsAdapter extends BaseAdapter {
             card.addView(iv);
         } else {
             TextView tile = new TextView(c);
-            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(Ui.dp(c, 96), Ui.dp(c, 72));
-            tp.setMarginEnd(Ui.dp(c, 10));
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(Ui.dp(c, 104), Ui.dp(c, 78));
+            tp.setMarginEnd(Ui.dp(c, 12));
             tile.setLayoutParams(tp);
-            tile.setBackgroundColor(c.getResources().getColor(R.color.primaryDim));
+            tile.setBackgroundResource(R.drawable.bg_hero_fallback);
             tile.setGravity(Gravity.CENTER);
-            tile.setTextColor(Color.WHITE);
-            tile.setTextSize(20);
+            tile.setTextColor(c.getResources().getColor(R.color.gold));
+            tile.setTextSize(22);
             tile.setTypeface(null, Typeface.BOLD);
             String s = it.source != null && it.source.length() > 0 ? it.source.substring(0, 1) : "ك";
             tile.setText(s);
@@ -84,14 +84,15 @@ public class NewsAdapter extends BaseAdapter {
         title.setTextSize(15);
         title.setTypeface(null, Typeface.BOLD);
         title.setMaxLines(3);
+        title.setLineSpacing(Ui.dp(c, 2), 1f);
         col.addView(title);
 
         TextView meta = new TextView(c);
         String src = it.source != null && it.source.length() > 0 ? it.source : (it.local ? "اليوم السابع" : "أخبار");
-        meta.setText(src + " • " + Ui.ago(c, it.time));
-        meta.setTextColor(c.getResources().getColor(R.color.textDim));
-        meta.setTextSize(11);
-        meta.setPadding(0, Ui.dp(c, 6), 0, 0);
+        meta.setText(src + "  •  " + Ui.ago(c, it.time));
+        meta.setTextColor(c.getResources().getColor(R.color.gold));
+        meta.setTextSize(10.5f);
+        meta.setPadding(0, Ui.dp(c, 7), 0, 0);
         col.addView(meta);
 
         card.addView(col);
