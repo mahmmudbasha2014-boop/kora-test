@@ -6,6 +6,8 @@ import java.util.LinkedHashMap;
 public class PlayersAr {
 
     private static final LinkedHashMap<String, String> FIX = new LinkedHashMap<String, String>();
+    private static final LinkedHashMap<String, String> FIXN = new LinkedHashMap<String, String>();
+
 
     static {
         FIX.put("اليكسيس ماك اليستر", "أليكسيس ماك أليستر");
@@ -20,6 +22,25 @@ public class PlayersAr {
         FIX.put("ادينسون كافاني", "إدينسون كافاني");
         FIX.put("ارلينغ هالاند", "إيرلينغ هالاند");
         FIX.put("استيفاو", "إستيفاو");
+        for (String k : FIX.keySet()) FIXN.put(norm(k), FIX.get(k));
+    }
+
+    /** Lookup key: drops invisible marks, tatweel and harakat, unifies alef/ya/ta-marbuta forms. */
+    private static String norm(String s) {
+        if (s == null) return "";
+        StringBuilder b = new StringBuilder(s.length());
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c == '\u200B' || c == '\u200C' || c == '\u200D' || c == '\u200E' || c == '\u200F') continue;
+            if (c == '\u0640') continue;
+            if (c >= '\u064B' && c <= '\u0652') continue;
+            if (c == '\u00A0') c = ' ';
+            if (c == '\u0623' || c == '\u0625' || c == '\u0622' || c == '\u0671') c = '\u0627';
+            if (c == '\u0649') c = '\u064A';
+            if (c == '\u0629') c = '\u0647';
+            b.append(c);
+        }
+        return b.toString().replaceAll("\\s+", " ").trim();
     }
 
     public static String fix(String name) {
@@ -27,6 +48,7 @@ public class PlayersAr {
         String n = name.trim().replaceAll("\\s+", " ");
         if (n.length() == 0) return "";
         String v = FIX.get(n);
+        if (v == null) v = FIXN.get(norm(n));
         if (v != null) return v;
         // the feed sometimes splits a Slavic surname: "ستانكو فيتش" -> "ستانكوفيتش"
         n = n.replaceAll("(\\S) (فيتش|يتش|فتش)\\b", "$1$2");
