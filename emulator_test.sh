@@ -29,7 +29,7 @@ adb exec-out screencap -p > shots/03_matches.png
 adb shell input tap $((W*86/100)) $CHIPY
 sleep 8
 adb exec-out screencap -p > shots/03c_matches_yesterday.png
-adb shell input tap $((W*50/100)) $CHIPY
+adb shell input tap $((W*62/100)) $CHIPY
 sleep 6
 # scroll to the bottom of today's list for the Arab/African sections and live rows
 for i in 1 2 3 4 5 6 7; do adb shell input swipe $((W/2)) $((H*82/100)) $((W/2)) $((H*18/100)) 200; sleep 1; done

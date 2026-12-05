@@ -139,7 +139,8 @@ public class MatchAdapter extends BaseAdapter {
         if (m.finished || m.live) {
             String hs = m.homeScore >= 0 ? String.valueOf(m.homeScore) : "-";
             String as = m.awayScore >= 0 ? String.valueOf(m.awayScore) : "-";
-            score.setText(hs + " - " + as);
+            // RTL: the home team sits on the right, so its score goes on the right of the dash
+            score.setText(as + " - " + hs);
             score.setTextSize(17);
             score.setTypeface(null, Typeface.BOLD);
             score.setTextColor(c.getResources().getColor(R.color.text));
