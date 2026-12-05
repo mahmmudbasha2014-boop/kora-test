@@ -42,7 +42,6 @@ public class Ui {
         else if (h < 12) part = "الصبح";
         else if (h < 14) part = "الظهر";
         else if (h < 17) part = "العصر";
-        else if (h < 19) part = "المغرب";
         else part = "مساءً";
         return h12 + ":" + mm + " " + part;
     }
