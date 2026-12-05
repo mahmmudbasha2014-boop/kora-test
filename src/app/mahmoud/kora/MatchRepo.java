@@ -43,6 +43,7 @@ public class MatchRepo {
         if (!force && at != null && System.currentTimeMillis() - at < 2 * 60 * 1000L) {
             return cache.get(date);
         }
+        CompLogos.ensure();
         List<Models.MatchItem> out = new ArrayList<Models.MatchItem>();
         String d = date.substring(8, 10) + "/" + date.substring(5, 7) + "/" + date.substring(0, 4);
         for (String[] comp : Teams.MATCH_COMPS) {
@@ -119,6 +120,7 @@ public class MatchRepo {
         Models.MatchItem m = new Models.MatchItem();
         m.leagueId = lid;
         m.leagueName = nameAr;
+        m.leagueLogo = CompLogos.url(lid);
         m.home = h.optString("name");
         m.away = a.optString("name");
         m.homeAr = Teams.arabize(m.home);

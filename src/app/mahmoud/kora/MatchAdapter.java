@@ -27,7 +27,7 @@ public class MatchAdapter extends BaseAdapter {
         this.c = c;
         String last = null;
         for (Models.MatchItem m : items) {
-            String key = m.leagueName + "|" + m.group;
+            String key = m.leagueName + "|" + m.group + "|" + m.leagueLogo;
             if (!key.equals(last)) {
                 rows.add(key);
                 last = key;
@@ -88,9 +88,21 @@ public class MatchAdapter extends BaseAdapter {
             bar.setBackgroundColor(c.getResources().getColor(R.color.gold));
             head.addView(bar);
             String raw = (String) o;
-            int cut = raw.indexOf('|');
-            String league = cut > 0 ? raw.substring(0, cut) : raw;
-            String group = cut > 0 ? raw.substring(cut + 1) : "";
+            String[] parts = raw.split("\\|", -1);
+            String league = parts.length > 0 ? parts[0] : raw;
+            String group = parts.length > 1 ? parts[1] : "";
+            String leagueLogo = parts.length > 2 ? parts[2] : "";
+            if (leagueLogo.length() > 0) {
+                ImageView crest = new ImageView(c);
+                int px = Ui.dp(c, 16);
+                crest.setLayoutParams(new LinearLayout.LayoutParams(px, px));
+                crest.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                ImgLoader.load(crest, leagueLogo, leagueLogo.hashCode());
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(px, px);
+                clp.setMarginEnd(Ui.dp(c, 6));
+                crest.setLayoutParams(clp);
+                head.addView(crest);
+            }
             TextView h = new TextView(c);
             h.setText(league);
             h.setTextColor(c.getResources().getColor(R.color.gold));
@@ -208,7 +220,7 @@ public class MatchAdapter extends BaseAdapter {
         card.addView(teamCell(m.awayAr, m.awayLogo, favAway));
 
         TextView arrow = new TextView(c);
-        arrow.setText("❮");
+        arrow.setText("\u2039");
         arrow.setTextSize(11);
         arrow.setTextColor(c.getResources().getColor(R.color.dotOff));
         LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
@@ -226,15 +238,23 @@ public class MatchAdapter extends BaseAdapter {
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER);
         col.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        int px = Ui.dp(c, 30);
+        android.widget.FrameLayout box = new android.widget.FrameLayout(c);
+        box.setLayoutParams(new LinearLayout.LayoutParams(px, px));
+        TextView initial = new TextView(c);
+        initial.setText(name != null && name.length() > 0 ? name.substring(0, 1) : "");
+        initial.setTextSize(12);
+        initial.setGravity(Gravity.CENTER);
+        initial.setTextColor(c.getResources().getColor(R.color.gold));
+        initial.setBackgroundResource(R.drawable.bg_chip);
+        box.addView(initial, new android.widget.FrameLayout.LayoutParams(px, px));
         if (logo != null && logo.length() > 0) {
             ImageView iv = new ImageView(c);
-            int px = Ui.dp(c, 30);
-            iv.setLayoutParams(new LinearLayout.LayoutParams(px, px));
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            iv.setAdjustViewBounds(false);
+            box.addView(iv, new android.widget.FrameLayout.LayoutParams(px, px));
             ImgLoader.load(iv, logo, logo.hashCode());
-            col.addView(iv);
         }
+        col.addView(box);
         TextView t = new TextView(c);
         t.setText(name);
         t.setTextSize(13);

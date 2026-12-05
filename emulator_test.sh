@@ -108,6 +108,11 @@ for i in 1 2 3 4 5 6; do adb shell input swipe $((W/2)) $((H*82/100)) $((W/2)) $
 sleep 2
 adb exec-out screencap -p > shots/03b_matches_scrolled.png
 
+tap_text "بكرة"
+sleep 13
+adb exec-out screencap -p > shots/03i_tomorrow.png
+sleep 1
+
 tap_text "جدول البطولات"
 sleep 14
 adb exec-out screencap -p > shots/03g_fixtures.png

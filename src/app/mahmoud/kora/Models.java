@@ -23,6 +23,7 @@ public class Models {
         public String awayLogo = "";
         public int leagueId = 0;
         public String leagueName = "";
+        public String leagueLogo = "";
         public String group = "";
         public String home = "";
         public String away = "";
