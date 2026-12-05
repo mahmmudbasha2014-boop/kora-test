@@ -55,7 +55,7 @@ public class StandingsAdapter extends BaseAdapter {
             row.setBackgroundColor(0xFF170F28);
         }
 
-        TextView rank = cell(head ? "#" : String.valueOf(r.rank), 30, head, false);
+        TextView rank = cell(head ? "#" : String.valueOf(r.rank), 24, head, false);
         if (!head) {
             rank.setTextColor(c.getResources().getColor(fav ? R.color.gold : R.color.textDim));
             rank.setTypeface(null, Typeface.BOLD);
@@ -63,24 +63,29 @@ public class StandingsAdapter extends BaseAdapter {
         row.addView(rank);
         if (!head) {
             ImageView crest = new ImageView(c);
-            int px = Ui.dp(c, 20);
+            int px = Ui.dp(c, 16);
             crest.setLayoutParams(new LinearLayout.LayoutParams(px, px));
             crest.setScaleType(ImageView.ScaleType.FIT_CENTER);
             if (r.logo != null && r.logo.length() > 0) ImgLoader.load(crest, r.logo, r.logo.hashCode());
             row.addView(crest);
         }
         TextView name = cell(head ? "الفريق" : r.teamAr, 0, head, true);
+        if (!head) {
+            name.setTextSize(12);
+            name.setMaxLines(1);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        }
         if (fav) {
             name.setTextColor(c.getResources().getColor(R.color.gold));
             name.setTypeface(null, Typeface.BOLD);
         }
         row.addView(name);
-        row.addView(cell(head ? "ل" : String.valueOf(r.played), 30, head, false));
-        row.addView(cell(head ? "ف" : String.valueOf(r.win), 30, head, false));
-        row.addView(cell(head ? "ت" : String.valueOf(r.draw), 30, head, false));
-        row.addView(cell(head ? "خ" : String.valueOf(r.loss), 30, head, false));
-        row.addView(cell(head ? "+/-" : (r.gd > 0 ? "+" + r.gd : String.valueOf(r.gd)), 44, head, false));
-        TextView pts = cell(head ? "نقاط" : String.valueOf(r.points), 46, head, false);
+        row.addView(cell(head ? "ل" : String.valueOf(r.played), 22, head, false));
+        row.addView(cell(head ? "ف" : String.valueOf(r.win), 22, head, false));
+        row.addView(cell(head ? "ت" : String.valueOf(r.draw), 22, head, false));
+        row.addView(cell(head ? "خ" : String.valueOf(r.loss), 22, head, false));
+        row.addView(cell(head ? "+/-" : (r.gd > 0 ? "+" + r.gd : String.valueOf(r.gd)), 34, head, false));
+        TextView pts = cell(head ? "نقاط" : String.valueOf(r.points), 40, head, false);
         if (!head) {
             pts.setTextColor(c.getResources().getColor(R.color.gold));
             pts.setTypeface(null, Typeface.BOLD);
