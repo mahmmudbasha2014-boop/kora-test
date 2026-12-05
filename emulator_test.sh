@@ -13,136 +13,104 @@ SIZE=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: //p' | tail -1)
 W=${SIZE%x*}; H=${SIZE#*x}
 echo "SCREEN ${W}x${H}"
 TABY=$((H-30))
-
-# tap a view by its exact visible text (chip, tab, button)
-tap_text() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
-  local XY
-  XY=$(python3 - "$1" <<'PY'
-import re, sys
-want = sys.argv[1]
-try:
-    s = open('/tmp/ui.xml', encoding='utf-8', errors='replace').read()
-except Exception:
-    sys.exit(0)
-for tag in re.findall(r'<node[^>]*>', s):
-    mt = re.search(r'text="([^"]*)"', tag)
-    md = re.search(r'content-desc="([^"]*)"', tag)
-    mb = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
-    if not mb:
-        continue
-    label = (mt.group(1) if mt else '').strip()
-    desc = (md.group(1) if md else '').strip()
-    if label == want or desc == want:
-        x = (int(mb.group(1)) + int(mb.group(3))) // 2
-        y = (int(mb.group(2)) + int(mb.group(4))) // 2
-        print(x, y)
-        break
-PY
-)
-  if [ -n "$XY" ]; then
-    adb shell input tap $XY
-    echo "tapped '$1' at $XY"
-    return 0
-  fi
-  echo "NOT FOUND: '$1'"
-  return 1
-}
-
+CHIPY=$((H*18/100))
 adb exec-out screencap -p > shots/01_news.png
-
-tap_text "عالمي"
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+adb pull /sdcard/ui.xml shots/ui_news.xml >/dev/null 2>&1
+# world news chip sits in the middle of the chip row
+adb shell input tap $((W*68/100)) $CHIPY
 sleep 9
 adb exec-out screencap -p > shots/02_world.png
-
-tap_text "انتقالات"
-sleep 11
-adb exec-out screencap -p > shots/02b_transfers.png
-adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*30/100)) 250
-sleep 2
-adb exec-out screencap -p > shots/02c_transfers2.png
-
-# goal alerts: switch them on from the bell in the header
-tap_text "تنبيهات الأهداف"
-sleep 6
-adb exec-out screencap -p > shots/02d_alerts_on.png
-adb shell dumpsys notification --noredact > shots/notif.txt 2>/dev/null || true
-grep -c "app.mahmoud.kora" shots/notif.txt > shots/notif_count.txt 2>/dev/null || echo 0 > shots/notif_count.txt
-echo "NOTIFICATIONS $(cat shots/notif_count.txt)"
-adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
+adb shell input tap $((W*88/100)) $CHIPY
 sleep 3
-adb exec-out screencap -p > shots/02e_notification_shade.png
-adb shell cmd statusbar collapse >/dev/null 2>&1 || true
-sleep 2
-
-tap_text "المباريات"
+# layout is RTL: matches tab in the middle, standings on the left, news on the right
+adb shell input tap $((W/2)) $TABY
 sleep 10
 adb exec-out screencap -p > shots/03_matches.png
-
-# open a match card: full match page with the live minute, event feed and league position
-open_detail() {
-  for y in 33 38 43 48 54; do
-    adb shell input tap $((W/2)) $((H*y/100))
-    sleep 5
-    if adb shell dumpsys window 2>/dev/null | grep -q "MatchDetailActivity"; then return 0; fi
-  done
-  return 1
-}
-if open_detail; then
-  sleep 3
-  adb exec-out screencap -p > shots/03e_match_detail.png
-  adb shell input swipe $((W/2)) $((H*78/100)) $((W/2)) $((H*25/100)) 250
-  sleep 2
-  adb exec-out screencap -p > shots/03f_match_detail2.png
-  adb shell input keyevent KEYCODE_BACK
-  sleep 4
-fi
-
-tap_text "أمس"
+# one small scroll: the late Premier League kickoffs
+adb shell input swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*45/100)) 250
+sleep 3
+adb exec-out screencap -p > shots/03d_matches_epl.png
+adb shell input swipe $((W/2)) $((H*45/100)) $((W/2)) $((H*80/100)) 250
+sleep 2
+# yesterday: finished matches show the final score
+adb shell input tap $((W*86/100)) $CHIPY
 sleep 8
 adb exec-out screencap -p > shots/03c_matches_yesterday.png
-tap_text "النهاردة"
-sleep 7
-for i in 1 2 3 4 5 6; do adb shell input swipe $((W/2)) $((H*82/100)) $((W/2)) $((H*18/100)) 200; sleep 1; done
+adb shell input tap $((W*62/100)) $CHIPY
+sleep 6
+# scroll to the bottom of today's list for the Arab/African sections and live rows
+for i in 1 2 3 4 5 6 7; do adb shell input swipe $((W/2)) $((H*82/100)) $((W/2)) $((H*18/100)) 200; sleep 1; done
 sleep 2
 adb exec-out screencap -p > shots/03b_matches_scrolled.png
-
-tap_text "بكرة"
-sleep 13
-adb exec-out screencap -p > shots/03i_tomorrow.png
-adb shell input swipe $((W/2)) $((H*80/100)) $((W/2)) $((H*40/100)) 400
-sleep 3
-adb exec-out screencap -p > shots/03j_tomorrow2.png
-for i in 1 2; do adb shell input swipe $((W/2)) $((H*82/100)) $((W/2)) $((H*20/100)) 220; sleep 1; done
-sleep 2
-adb exec-out screencap -p > shots/03k_tomorrow3.png
-sleep 1
-
-tap_text "جدول البطولات"
-sleep 14
-adb exec-out screencap -p > shots/03g_fixtures.png
-adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*30/100)) 250
-sleep 2
-adb exec-out screencap -p > shots/03h_fixtures2.png
-adb shell input keyevent KEYCODE_BACK
-sleep 3
-
-tap_text "الترتيب"
+adb shell input tap $((W/6)) $TABY
 sleep 9
 adb exec-out screencap -p > shots/04_standings.png
-
-tap_text "الأخبار"
-sleep 6
+adb shell input tap $((W*5/6)) $TABY
+sleep 5
 adb shell input tap $((W/2)) $((H*35/100))
-sleep 13
+sleep 14
 adb exec-out screencap -p > shots/05_article.png
 adb shell input keyevent KEYCODE_BACK
-sleep 4
+sleep 3
 adb exec-out screencap -p > shots/06_news_a.png
+sleep 9
+adb exec-out screencap -p > shots/07_news_b.png
+# ---- notifications: enable, schedule the test alert, background the app, check the shade ----
+adb shell input tap $((W/2)) $TABY
+sleep 3
+tap_ui @bellChip || true
+sleep 2
+adb shell uiautomator dump /sdcard/ui_nd.xml >/dev/null 2>&1
+adb pull /sdcard/ui_nd.xml shots/ui_notif_dialog.xml >/dev/null 2>&1
+adb exec-out screencap -p > shots/08_notif_dialog.png
+tap_ui "تشغيل الإشعارات" || tap_ui "إيقاف الإشعارات" || true
+sleep 3
+tap_ui @bellChip || true
+sleep 2
+tap_ui "اختبار إشعار دلوقتي" || true
+sleep 2
+adb shell input keyevent KEYCODE_HOME
+sleep 16
+adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
+sleep 3
+adb exec-out screencap -p > shots/09_notification_shade.png
+adb shell dumpsys notification --noredact > shots/notif.txt 2>/dev/null || true
+adb shell dumpsys activity services app.mahmoud.kora > shots/service.txt 2>/dev/null || true
+adb shell input keyevent KEYCODE_BACK
+echo "NOTIF_LINES=$(grep -c 'app.mahmoud.kora' shots/notif.txt || true)"
+grep -A3 'pkg=app.mahmoud.kora' shots/notif.txt | head -20 || true
 
 adb logcat -d -s AndroidRuntime:E > shots/logcat.txt 2>/dev/null || true
 adb logcat -d -s Kora:V > shots/logcat_app.txt 2>/dev/null || true
+tap_ui() {
+  adb shell uiautomator dump /sdcard/ui_t.xml >/dev/null 2>&1
+  adb pull /sdcard/ui_t.xml /tmp/ui_t.xml >/dev/null 2>&1
+  XY=$(python3 - "$1" <<'PYEOF'
+import sys,re
+want=sys.argv[1]
+x=open('/tmp/ui_t.xml',encoding='utf-8',errors='replace').read()
+best=''
+for m in re.finditer(r'<node[^>]*>',x):
+    n=m.group(0)
+    t=re.search(r'text="([^"]*)"',n)
+    rid=re.search(r'resource-id="([^"]*)"',n)
+    tt=t.group(1) if t else ''
+    rr=rid.group(1) if rid else ''
+    hit=(tt==want) or (want.startswith('@') and want[1:] in rr)
+    if hit:
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+        if b:
+            a,bb,c,d=map(int,b.groups())
+            best="%d %d"%((a+c)//2,(bb+d)//2)
+            if tt==want: break
+print(best)
+PYEOF
+)
+  if [ -n "$XY" ]; then adb shell input tap $XY; echo "TAP $1 -> $XY"; return 0; fi
+  echo "MISS $1"; return 1
+}
+
 echo "RESULT"
 echo "fatal_count=$(grep -c 'FATAL EXCEPTION' shots/logcat.txt || true)"
 adb shell dumpsys window | grep -m1 mCurrentFocus || true

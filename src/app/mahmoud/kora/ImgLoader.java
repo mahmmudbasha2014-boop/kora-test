@@ -13,20 +13,27 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** Small image loader with memory + disk cache. */
+/**
+ * Image loader: memory cache, disk cache, and decoding at the size the screen needs
+ * (a 96px crest or a 900px slider card never gets decoded at full source size).
+ */
 public class ImgLoader {
 
     private static LruCache<String, Bitmap> mem;
     private static ExecutorService pool = Executors.newFixedThreadPool(4);
     private static Handler main = new Handler(Looper.getMainLooper());
     private static File dir;
+    private static final long DISK_MAX = 40L * 1024 * 1024;
 
     public static void init(Context c) {
         if (mem != null) return;
-        int kb = (int) (Runtime.getRuntime().maxMemory() / 1024 / 8);
+        int kb = (int) (Runtime.getRuntime().maxMemory() / 1024 / 6);
         mem = new LruCache<String, Bitmap>(kb) {
             @Override
             protected int sizeOf(String key, Bitmap value) {
@@ -35,25 +42,35 @@ public class ImgLoader {
         };
         dir = new File(c.getCacheDir(), "img");
         if (!dir.exists()) dir.mkdirs();
+        pool.execute(new Runnable() {
+            public void run() {
+                trim();
+            }
+        });
     }
 
     public static void load(final ImageView view, final String url, final int tag) {
-        if (url == null || url.length() == 0) {
-            view.setImageDrawable(null);
-            return;
-        }
+        load(view, url, tag, 0);
+    }
+
+    /**
+     * @param reqW the width the image will be shown at, in pixels; 0 means "no resize".
+     *             Kept on screen until the bitmap arrives, so nothing flashes.
+     */
+    public static void load(final ImageView view, final String url, final int tag, final int reqW) {
+        if (url == null || url.length() == 0) return;
+        final String key = reqW > 0 ? url + "#" + reqW : url;
         view.setTag(tag);
-        Bitmap cached = mem.get(url);
+        Bitmap cached = mem.get(key);
         if (cached != null) {
             view.setImageBitmap(cached);
             return;
         }
-        view.setImageDrawable(null);
         pool.execute(new Runnable() {
             public void run() {
-                final Bitmap bmp = fetch(url);
+                final Bitmap bmp = fetch(url, reqW);
                 if (bmp == null) return;
-                mem.put(url, bmp);
+                mem.put(key, bmp);
                 main.post(new Runnable() {
                     public void run() {
                         Object t = view.getTag();
@@ -67,12 +84,20 @@ public class ImgLoader {
     }
 
     private static Bitmap fetch(String url) {
+        return fetch(url, 0);
+    }
+
+    private static Bitmap fetch(String url, int reqW) {
         try {
             String name = Integer.toHexString(url.hashCode());
             File f = new File(dir, name);
             if (f.exists() && f.length() > 0) {
-                Bitmap b = BitmapFactory.decodeFile(f.getAbsolutePath());
-                if (b != null) return b;
+                Bitmap b = decode(f, reqW);
+                if (b != null) {
+                    f.setLastModified(System.currentTimeMillis());
+                    return b;
+                }
+                f.delete();
             }
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
             c.setConnectTimeout(12000);
@@ -80,18 +105,80 @@ public class ImgLoader {
             c.setRequestProperty("User-Agent", Net.UA);
             c.setRequestProperty("Referer", "https://www.youm7.com/");
             InputStream in = c.getInputStream();
-            FileOutputStream out = new FileOutputStream(f);
-            byte[] buf = new byte[8192];
+            File tmp = new File(dir, name + ".tmp");
+            FileOutputStream out = new FileOutputStream(tmp);
+            byte[] buf = new byte[16384];
             int n;
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
             out.close();
             in.close();
             c.disconnect();
-            Bitmap b = BitmapFactory.decodeFile(f.getAbsolutePath());
+            if (!tmp.renameTo(f)) {
+                tmp.delete();
+                return null;
+            }
+            Bitmap b = decode(f, reqW);
             if (b == null) f.delete();
             return b;
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static Bitmap decode(File f, int reqW) {
+        BitmapFactory.Options o = new BitmapFactory.Options();
+        o.inJustDecodeBounds = true;
+        BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+        int sample = 1;
+        if (reqW > 0 && o.outWidth > 0) {
+            while (o.outWidth / (sample * 2) >= reqW) sample *= 2;
+        }
+        o.inJustDecodeBounds = false;
+        o.inSampleSize = sample;
+        o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+        return BitmapFactory.decodeFile(f.getAbsolutePath(), o);
+    }
+
+    /** Drops the oldest cached images once the disk cache grows past its budget. */
+    private static void trim() {
+        try {
+            File[] all = dir.listFiles();
+            if (all == null || all.length == 0) return;
+            long total = 0;
+            for (File f : all) total += f.length();
+            if (total <= DISK_MAX) return;
+            Arrays.sort(all, new Comparator<File>() {
+                public int compare(File a, File b) {
+                    return Long.compare(a.lastModified(), b.lastModified());
+                }
+            });
+            for (File f : all) {
+                if (total <= DISK_MAX * 3 / 4) break;
+                total -= f.length();
+                f.delete();
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /** Warms the disk+memory cache for a list of urls without touching any view. */
+    public static void prefetch(final List<String> urls) {
+        prefetch(urls, 0);
+    }
+
+    public static void prefetch(final List<String> urls, final int reqW) {
+        if (urls == null || urls.isEmpty()) return;
+        pool.execute(new Runnable() {
+            public void run() {
+                for (int i = 0; i < urls.size(); i++) {
+                    String u = urls.get(i);
+                    if (u == null || u.length() == 0) continue;
+                    String key = reqW > 0 ? u + "#" + reqW : u;
+                    if (mem.get(key) != null) continue;
+                    Bitmap b = fetch(u, reqW);
+                    if (b != null) mem.put(key, b);
+                }
+            }
+        });
     }
 }

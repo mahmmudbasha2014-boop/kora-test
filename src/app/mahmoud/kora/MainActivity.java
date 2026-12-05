@@ -170,19 +170,80 @@ public class MainActivity extends Activity {
     }
 
     private void toggleAlerts() {
-        if (Store.alerts(this)) {
-            Alerts.disable(this);
-            Toast.makeText(this, "إشعارات الأهداف اتقفلت", Toast.LENGTH_SHORT).show();
-        } else {
-            if (android.os.Build.VERSION.SDK_INT >= 33
-                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
-                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+        final boolean on = Store.alerts(this);
+        boolean allowed = Alerts.allowed(this);
+        boolean battery = Alerts.batteryUnrestricted(this);
+        String[] items = new String[]{
+                on ? "إيقاف الإشعارات" : "تشغيل الإشعارات",
+                (allowed ? "✓ " : "✕ ") + "صلاحية الإشعارات من النظام",
+                (battery ? "✓ " : "✕ ") + "البطارية مش مقيدة",
+                "اختبار إشعار دلوقتي",
+                "إعدادات إشعارات التطبيق في النظام",
+                "خطوات شاومي (MIUI) عشان الإشعارات توصل"
+        };
+        new AlertDialog.Builder(this)
+                .setTitle(on ? "إشعارات فريقك: شغالة" : "إشعارات فريقك: مقفولة")
+                .setItems(items, new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int which) {
+                        if (which == 0) {
+                            if (on) {
+                                Alerts.disable(MainActivity.this);
+                                Toast.makeText(MainActivity.this, "الإشعارات اتقفلت", Toast.LENGTH_SHORT).show();
+                            } else {
+                                if (android.os.Build.VERSION.SDK_INT >= 33
+                                        && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                                        != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                                    requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+                                }
+                                Alerts.enable(MainActivity.this);
+                                Toast.makeText(MainActivity.this, "الإشعارات اتفعلت", Toast.LENGTH_SHORT).show();
+                            }
+                            paintBell();
+                        } else if (which == 3) {
+                            Alerts.testLater(MainActivity.this, 8);
+                            Toast.makeText(MainActivity.this, "الإشعار هيوصلك بعد ٨ ثواني — اطلع من التطبيق", Toast.LENGTH_LONG).show();
+                        } else if (which == 4) {
+                            openNotifSettings();
+                        } else if (which == 5) {
+                            miuiHelp();
+                        }
+                    }
+                })
+                .show();
+    }
+
+    private void openNotifSettings() {
+        try {
+            Intent i = new Intent("android.settings.APP_NOTIFICATION_SETTINGS");
+            i.putExtra("android.provider.extra.APP_PACKAGE", getPackageName());
+            startActivity(i);
+        } catch (Exception e) {
+            try {
+                Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                i.setData(android.net.Uri.parse("package:" + getPackageName()));
+                startActivity(i);
+            } catch (Exception ignored) {
             }
-            Alerts.enable(this);
-            Toast.makeText(this, "إشعارات الأهداف اتفعلت", Toast.LENGTH_SHORT).show();
         }
-        paintBell();
+    }
+
+    private void miuiHelp() {
+        String text = "على شاومي (MIUI) الإشعارات بتتأخر أو تتقفل من إعدادات النظام، مش من التطبيق:\n\n"
+                + "١) الإعدادات ← التطبيقات ← إن جول ← الصلاحيات ← Autostart: خلّيها مفتوحة.\n"
+                + "٢) الإعدادات ← التطبيقات ← إن جول ← توفير البطارية: اختار «بدون قيود» (No restrictions).\n"
+                + "٣) من قائمة التطبيقات في الشاشة الأخيرة: اقفل التطبيق (اسحبه لتحت) ← اضغط عليه مطولًا ← القفل (🔒) عشان النظام ما يقفلوش.\n"
+                + "٤) الإعدادات ← الإشعارات ← إن جول ← «أهداف فريقك»: خلّيها أولوية عالية وبصوت.\n\n"
+                + "بعد ما تعمل ده، جرّب «اختبار إشعار» من نفس القايمة.";
+        new AlertDialog.Builder(this)
+                .setTitle("تشغيل الإشعارات على شاومي")
+                .setMessage(text)
+                .setPositiveButton("تمام", null)
+                .setNeutralButton("إعدادات النظام", new DialogInterface.OnClickListener() {
+                    public void onClick(DialogInterface d, int w) {
+                        openNotifSettings();
+                    }
+                })
+                .show();
     }
 
     private TextView status(String text) {
@@ -339,6 +400,7 @@ public class MainActivity extends Activity {
             Ui.chipState(chipFav, mode == 2);
         }
 
+
         void loadIfNeeded() {
             if (!loaded || System.currentTimeMillis() - lastLoad > 5 * 60 * 1000L) reload();
         }
@@ -440,6 +502,7 @@ public class MainActivity extends Activity {
         final ListView list;
         final TextView nextUp;
         final List<Models.MatchItem> current = new ArrayList<Models.MatchItem>();
+        String lastSignature = "";
         final Runnable second = new Runnable() {
             public void run() {
                 paintNextUp();
@@ -544,7 +607,29 @@ public class MainActivity extends Activity {
             }
         }
 
-        void loadIfNeeded() {
+        
+        /** Cheap fingerprint of what is on screen, so a no-change refresh keeps the list as is. */
+        String signature(List<Models.MatchItem> items) {
+            StringBuilder b = new StringBuilder();
+            for (Models.MatchItem m : items) {
+                b.append(m.gameId).append(':').append(m.homeScore).append('-').append(m.awayScore)
+                        .append(m.live ? 'L' : m.finished ? 'F' : 'S').append(m.elapsed).append(';');
+            }
+            return b.toString();
+        }
+
+        /** Pulls every crest on screen into the disk cache right after the data arrives. */
+        void prefetchLogos(List<Models.MatchItem> items) {
+            List<String> urls = new ArrayList<String>();
+            for (Models.MatchItem m : items) {
+                if (m.homeLogo.length() > 0) urls.add(m.homeLogo);
+                if (m.awayLogo.length() > 0) urls.add(m.awayLogo);
+                if (m.leagueLogo != null && m.leagueLogo.length() > 0) urls.add(m.leagueLogo);
+            }
+            ImgLoader.prefetch(urls);
+        }
+
+void loadIfNeeded() {
             if (!loaded || System.currentTimeMillis() - lastLoad > 3 * 60 * 1000L) reload();
         }
 
@@ -602,10 +687,17 @@ public class MainActivity extends Activity {
                                     panel.hide();
                                     summary.setText(items.size() + " مباراة " + label + " · بتوقيت القاهرة");
                                     summary.setVisibility(View.VISIBLE);
+                                    String sig = signature(items);
                                     current.clear();
                                     current.addAll(items);
                                     paintNextUp();
-                                    list.setAdapter(new MatchAdapter(MainActivity.this, items, true));
+                                    // only rebuild the list when the data really changed:
+                                    // a timer refresh must not make the crests flash again
+                                    if (list.getAdapter() == null || !sig.equals(lastSignature)) {
+                                        lastSignature = sig;
+                                        list.setAdapter(new MatchAdapter(MainActivity.this, items, true));
+                                    }
+                                    prefetchLogos(items);
                                 }
                             }
                         });

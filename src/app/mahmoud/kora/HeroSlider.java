@@ -28,6 +28,7 @@ public class HeroSlider {
     private final LinearLayout dots;
     private final List<View> dotViews = new ArrayList<View>();
     private int cardW = 0, gap = 0, count = 0;
+    private String lastSig = "";
     private final Handler h = new Handler(Looper.getMainLooper());
     private final Runnable auto = new Runnable() {
         public void run() {
@@ -71,6 +72,16 @@ public class HeroSlider {
     }
 
     public void setItems(final List<Models.NewsItem> items, final View.OnClickListener click, int limit) {
+        List<Models.NewsItem> pickedNow = pick(items, limit);
+        StringBuilder sb = new StringBuilder();
+        for (Models.NewsItem it : pickedNow) sb.append(it.title).append('|');
+        String sig = sb.toString();
+        if (sig.equals(lastSig) && track.getChildCount() > 0) {
+            // same cards: keep them, do not reload the photos on a refresh
+            root.setVisibility(View.VISIBLE);
+            return;
+        }
+        lastSig = sig;
         track.removeAllViews();
         dots.removeAllViews();
         dotViews.clear();
@@ -78,8 +89,15 @@ public class HeroSlider {
         gap = Ui.dp(c, 10);
         cardW = screenW - Ui.dp(c, 14) * 2 - Ui.dp(c, 30);
         if (cardW < Ui.dp(c, 220)) cardW = Ui.dp(c, 220);
-        List<Models.NewsItem> picked = pick(items, limit);
+        List<Models.NewsItem> picked = pickedNow;
         count = picked.size();
+        // warm the first three photos right away so the cards come up filled
+        List<String> warm = new ArrayList<String>();
+        for (int i = 0; i < picked.size() && i < 3; i++) {
+            String u = picked.get(i).image;
+            if (u != null && u.length() > 4) warm.add(u);
+        }
+        ImgLoader.prefetch(warm, cardW);
         for (int i = 0; i < count; i++) {
             View card = heroCard(picked.get(i), click);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cardW, Ui.dp(c, HERO_H));
@@ -157,7 +175,7 @@ public class HeroSlider {
         card.addView(img, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         if (it.image != null && it.image.length() > 4) {
-            ImgLoader.load(img, it.image, it.title.hashCode());
+            ImgLoader.load(img, it.image, it.title.hashCode(), cardW);
         }
 
         TextView mark = new TextView(c);

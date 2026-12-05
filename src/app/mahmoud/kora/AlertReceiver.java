@@ -8,6 +8,10 @@ import android.content.Intent;
 public class AlertReceiver extends BroadcastReceiver {
 
     public void onReceive(Context c, Intent i) {
+        if (i != null && i.getBooleanExtra("test", false)) {
+            Alerts.notify(c, "إشعار تجريبي", "لو وصلتك دي، يبقى الإشعارات شغالة والتطبيق في الخلفية.");
+            return;
+        }
         if (!Store.alerts(c)) return;
         final Context app = c.getApplicationContext();
         new Thread(new Runnable() {

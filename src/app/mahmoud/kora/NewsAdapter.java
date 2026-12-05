@@ -57,7 +57,7 @@ public class NewsAdapter extends BaseAdapter {
             iv.setLayoutParams(ip);
             iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
             iv.setBackgroundColor(c.getResources().getColor(R.color.surface2));
-            ImgLoader.load(iv, it.image, pos);
+            ImgLoader.load(iv, it.image, pos, Ui.dp(c, 104) * 3);
             card.addView(iv);
         } else {
             TextView tile = new TextView(c);
