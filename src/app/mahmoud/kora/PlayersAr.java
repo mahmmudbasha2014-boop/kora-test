@@ -57,6 +57,8 @@ public class PlayersAr {
         if (v == null) v = FIXK.get(nn.replace(" ", ""));
         if (v == null) v = byTokens(nn);
         if (v != null) return v;
+        String sub = byFragment(n);
+        if (sub != null) return sub;
         // the feed sometimes splits a Slavic surname: "ستانكو فيتش" -> "ستانكوفيتش"
         n = n.replaceAll("(\\S) (فيتش|يتش|فتش)\\b", "$1$2");
         if (hasLatin(n)) {
@@ -91,5 +93,27 @@ public class PlayersAr {
             if (all) return FIX.get(k);
         }
         return null;
+    }
+
+    /** Wrong fragments the feed keeps repeating, fixed inside any name. */
+    private static final String[][] SUB = {
+            {"ماك اليستر", "ماك أليستر"},
+            {"ستانكو فيتش", "ستانكوفيتش"},
+            {"جو غوميز", "جو جوميز"},
+            {"فان دايك", "فان دايك"}
+    };
+
+    private static String byFragment(String name) {
+        String clean = name.replace('\u200C', ' ').replace('\u200B', ' ').replace('\u200F', ' ')
+                .replace('\u200E', ' ').replace('\u00A0', ' ').replace("\u0640", "");
+        clean = clean.replaceAll("\\s+", " ").trim();
+        boolean changed = !clean.equals(name);
+        for (int i = 0; i < SUB.length; i++) {
+            if (clean.contains(SUB[i][0])) {
+                clean = clean.replace(SUB[i][0], SUB[i][1]);
+                changed = true;
+            }
+        }
+        return changed ? clean : null;
     }
 }
