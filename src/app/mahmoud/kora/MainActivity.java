@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
 
     private FrameLayout content;
     private TextView favChip;
+    private TextView bellChip;
     private View[] tabs = new View[3];
     private TextView[] tabTexts = new TextView[3];
     private View[] tabDots = new View[3];
@@ -65,6 +66,16 @@ public class MainActivity extends Activity {
                 pickFavourites();
             }
         });
+
+        bellChip = (TextView) findViewById(R.id.bellChip);
+        if (bellChip != null) {
+            bellChip.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    toggleAlerts();
+                }
+            });
+        }
+        paintBell();
 
         tabs[0] = findViewById(R.id.tab0);
         tabs[1] = findViewById(R.id.tab1);
@@ -110,6 +121,7 @@ public class MainActivity extends Activity {
 
     protected void onResume() {
         super.onResume();
+        paintBell();
         matchesPage.startTicker();
     }
 
@@ -148,6 +160,29 @@ public class MainActivity extends Activity {
                 })
                 .setNegativeButton("إلغاء", null)
                 .show();
+    }
+
+    private void paintBell() {
+        if (bellChip == null) return;
+        boolean on = Store.alerts(this);
+        bellChip.setText(on ? "🔔" : "🔕");
+        bellChip.setTextColor(getResources().getColor(on ? R.color.gold : R.color.textDim));
+    }
+
+    private void toggleAlerts() {
+        if (Store.alerts(this)) {
+            Alerts.disable(this);
+            Toast.makeText(this, "إشعارات الأهداف اتقفلت", Toast.LENGTH_SHORT).show();
+        } else {
+            if (android.os.Build.VERSION.SDK_INT >= 33
+                    && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                    != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
+            }
+            Alerts.enable(this);
+            Toast.makeText(this, "إشعارات الأهداف اتفعّلت", Toast.LENGTH_SHORT).show();
+        }
+        paintBell();
     }
 
     private TextView status(String text) {
@@ -205,10 +240,11 @@ public class MainActivity extends Activity {
         final LinearLayout root = new LinearLayout(MainActivity.this);
         final StatePanel panel;
         final ListView list;
-        final TextView chipLocal, chipWorld, chipFav;
+        final TextView chipLocal, chipWorld, chipFav, chipTransfers;
         final HeroSlider slider;
         final LinearLayout sectionRow;
         final TextView feedCount;
+        final TextView sectionLabel;
         final View.OnClickListener articleClick = new View.OnClickListener() {
             public void onClick(View v) {
                 openArticle((Models.NewsItem) v.getTag());
@@ -227,9 +263,11 @@ public class MainActivity extends Activity {
             LinearLayout bar = chipRow();
             chipLocal = makeChip("محلي");
             chipWorld = makeChip("عالمي");
+            chipTransfers = makeChip("انتقالات");
             chipFav = makeChip("فريقي ★");
             bar.addView(chipLocal);
             bar.addView(chipWorld);
+            bar.addView(chipTransfers);
             bar.addView(chipFav);
             hs.addView(bar);
             root.addView(hs);
@@ -243,12 +281,12 @@ public class MainActivity extends Activity {
             sectionRow.setPadding(Ui.dp(MainActivity.this, 16), Ui.dp(MainActivity.this, 10),
                     Ui.dp(MainActivity.this, 16), Ui.dp(MainActivity.this, 2));
             sectionRow.setVisibility(View.GONE);
-            TextView label = new TextView(MainActivity.this);
-            label.setText("آخر الأخبار");
-            label.setTextColor(getResources().getColor(R.color.gold));
-            label.setTextSize(12);
-            label.setTypeface(null, Typeface.BOLD);
-            sectionRow.addView(label);
+            sectionLabel = new TextView(MainActivity.this);
+            sectionLabel.setText("آخر الأخبار");
+            sectionLabel.setTextColor(getResources().getColor(R.color.gold));
+            sectionLabel.setTextSize(12);
+            sectionLabel.setTypeface(null, Typeface.BOLD);
+            sectionRow.addView(sectionLabel);
             View line = new View(MainActivity.this);
             LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(0, Ui.dp(MainActivity.this, 1), 1f);
             llp.setMarginStart(Ui.dp(MainActivity.this, 10));
@@ -281,6 +319,7 @@ public class MainActivity extends Activity {
                 public void onClick(View v) {
                     if (v == chipLocal) mode = 0;
                     else if (v == chipWorld) mode = 1;
+                    else if (v == chipTransfers) mode = 3;
                     else mode = 2;
                     paint();
                     reload();
@@ -288,6 +327,7 @@ public class MainActivity extends Activity {
             };
             chipLocal.setOnClickListener(chipClick);
             chipWorld.setOnClickListener(chipClick);
+            chipTransfers.setOnClickListener(chipClick);
             chipFav.setOnClickListener(chipClick);
             paint();
         }
@@ -295,6 +335,7 @@ public class MainActivity extends Activity {
         void paint() {
             Ui.chipState(chipLocal, mode == 0);
             Ui.chipState(chipWorld, mode == 1);
+            Ui.chipState(chipTransfers, mode == 3);
             Ui.chipState(chipFav, mode == 2);
         }
 
@@ -310,10 +351,37 @@ public class MainActivity extends Activity {
             sectionRow.setVisibility(View.GONE);
             list.setVisibility(View.GONE);
             list.setAdapter(null);
-            panel.loading("جارٍ تحميل الأخبار...");
+            panel.loading(mode == 3 ? "جارٍ تحميل الانتقالات..." : "جارٍ تحميل الأخبار...");
             final int m = mode;
             pool.execute(new Runnable() {
                 public void run() {
+                    if (m == 3) {
+                        try {
+                            final List<TransfersRepo.Item> tr = TransfersRepo.list(true);
+                            ui.post(new Runnable() {
+                                public void run() {
+                                    if (tr.isEmpty()) {
+                                        panel.message("مفيش انتقالات دلوقتي. جرّب تحديث.", true);
+                                        return;
+                                    }
+                                    panel.hide();
+                                    sectionLabel.setText("أحدث الانتقالات");
+                                    feedCount.setText(tr.size() + " انتقال");
+                                    sectionRow.setVisibility(View.VISIBLE);
+                                    list.setAdapter(new TransfersAdapter(MainActivity.this, tr));
+                                    list.setVisibility(View.VISIBLE);
+                                }
+                            });
+                        } catch (final Exception e) {
+                            android.util.Log.e("Kora", "transfers fail: " + e);
+                            ui.post(new Runnable() {
+                                public void run() {
+                                    panel.message("مشكلة في تحميل الانتقالات. جرّب تحديث.", true);
+                                }
+                            });
+                        }
+                        return;
+                    }
                     try {
                         List<Models.NewsItem> items = m == 1 ? NewsRepo.world(true) : NewsRepo.local(true);
                         final List<Models.NewsItem> filtered = new ArrayList<Models.NewsItem>();
@@ -343,6 +411,7 @@ public class MainActivity extends Activity {
                                 }
                                 panel.hide();
                                 slider.setItems(filtered, articleClick, 6);
+                                sectionLabel.setText("آخر الأخبار");
                                 feedCount.setText(filtered.size() + " خبر");
                                 sectionRow.setVisibility(View.VISIBLE);
                                 list.setAdapter(new NewsAdapter(MainActivity.this, filtered, articleClick));

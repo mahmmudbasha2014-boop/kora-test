@@ -37,6 +37,9 @@ public class Teams {
             {"624", "دوري أبطال أفريقيا", "أفريقي"}
     };
 
+    /** Competitions we pull transfer moves from (365scores ids, comma separated). */
+    public static final String TRANSFER_COMPS = "552,7";
+
     /** ESPN slugs for the six international leagues (Egypt has no ESPN feed). */
     public static final String[][] ESPN = {
             {"39", "eng.1"},

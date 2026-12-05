@@ -33,6 +33,14 @@ public class Store {
         p(c).edit().putString("favs", sb.toString()).apply();
     }
 
+    public static boolean alerts(Context c) {
+        return p(c).getBoolean("alerts", false);
+    }
+
+    public static void setAlerts(Context c, boolean on) {
+        p(c).edit().putBoolean("alerts", on).apply();
+    }
+
     public static boolean isFavourite(Context c, String team) {
         if (team == null) return false;
         for (String f : favourites(c)) {
