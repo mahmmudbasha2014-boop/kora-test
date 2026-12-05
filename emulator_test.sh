@@ -28,10 +28,13 @@ except Exception:
     sys.exit(0)
 for tag in re.findall(r'<node[^>]*>', s):
     mt = re.search(r'text="([^"]*)"', tag)
+    md = re.search(r'content-desc="([^"]*)"', tag)
     mb = re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', tag)
-    if not mt or not mb:
+    if not mb:
         continue
-    if mt.group(1).strip() == want:
+    label = (mt.group(1) if mt else '').strip()
+    desc = (md.group(1) if md else '').strip()
+    if label == want or desc == want:
         x = (int(mb.group(1)) + int(mb.group(3))) // 2
         y = (int(mb.group(2)) + int(mb.group(4))) // 2
         print(x, y)
@@ -61,7 +64,7 @@ sleep 2
 adb exec-out screencap -p > shots/02c_transfers2.png
 
 # goal alerts: switch them on from the bell in the header
-tap_text "🔕"
+tap_text "تنبيهات الأهداف"
 sleep 6
 adb exec-out screencap -p > shots/02d_alerts_on.png
 adb shell dumpsys notification --noredact > shots/notif.txt 2>/dev/null || true

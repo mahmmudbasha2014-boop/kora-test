@@ -70,7 +70,9 @@ public class TransfersAdapter extends BaseAdapter {
 
         TextView route = new TextView(c);
         String s;
-        if (it.from.length() > 0 && it.to.length() > 0) s = "من " + it.from + " إلى " + it.to;
+        if (it.from.length() > 0 && it.to.length() > 0) {
+            s = it.from.equals(it.to) ? "في " + it.from : "من " + it.from + " إلى " + it.to;
+        }
         else if (it.to.length() > 0) s = "إلى " + it.to;
         else s = "من " + it.from;
         route.setText(s);

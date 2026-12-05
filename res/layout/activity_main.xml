@@ -72,6 +72,7 @@
             android:paddingTop="8dp"
             android:paddingBottom="8dp"
             android:text="🔕"
+            android:contentDescription="تنبيهات الأهداف"
             android:textColor="@color/textDim"
             android:textSize="13sp" />
     </LinearLayout>
