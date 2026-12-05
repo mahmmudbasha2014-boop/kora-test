@@ -23,8 +23,14 @@ adb shell input tap $((W*88/100)) $CHIPY
 sleep 3
 # layout is RTL: matches tab in the middle, standings on the left, news on the right
 adb shell input tap $((W/2)) $TABY
-sleep 9
+sleep 10
 adb exec-out screencap -p > shots/03_matches.png
+# scroll the match list to catch the Arab/African sections and live rows
+adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*30/100)) 300
+sleep 2
+adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*30/100)) 300
+sleep 3
+adb exec-out screencap -p > shots/03b_matches_scrolled.png
 adb shell input tap $((W/6)) $TABY
 sleep 9
 adb exec-out screencap -p > shots/04_standings.png
