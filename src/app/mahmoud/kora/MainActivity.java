@@ -180,7 +180,7 @@ public class MainActivity extends Activity {
                 requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 7);
             }
             Alerts.enable(this);
-            Toast.makeText(this, "إشعارات الأهداف اتفعّلت", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "إشعارات الأهداف اتفعلت", Toast.LENGTH_SHORT).show();
         }
         paintBell();
     }

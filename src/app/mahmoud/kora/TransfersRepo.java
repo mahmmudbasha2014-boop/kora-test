@@ -95,20 +95,39 @@ public class TransfersRepo {
             if (o == null) continue;
             Item it = new Item();
             String pl = players.get(o.optInt("athleteId", 0));
-            it.player = pl != null ? pl : "";
+            it.player = PlayersAr.fix(pl);
             it.from = name(clubs, countries, o.optInt("origin", 0));
             it.to = name(clubs, countries, o.optInt("target", 0));
             it.status = o.optString("statusName");
-            String price = o.optString("price");
-            it.price = "-".equals(price) ? "" : price;
+            it.price = money(o.optString("price"));
             it.time = MatchRepo.iso(o.optString("time"));
             if (it.player.length() > 0 && (it.from.length() > 0 || it.to.length() > 0)) out.add(it);
         }
         return out;
     }
 
-    private static String name(Map<Integer, String> clubs, Map<Integer, String> countries, int id) {
-        String n = clubs.get(id);
+    /** Money and move reasons as Arabic text: €45M -> 45 مليون يورو, عُين -> تعيين مدرب. */
+    public static String money(String p) {
+        if (p == null) return "";
+        String s = p.trim();
+        if (s.length() == 0 || s.equals("-")) return "";
+        if (s.equals("عُين") || s.equals("عين") || s.equals("تم التعيين")) return "تعيين مدرب";
+        if (s.equals("أقيل") || s.equals("اقيل")) return "إقالة مدرب";
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("€\\s*([0-9]+(?:[.,][0-9]+)?)\\s*([MK])?").matcher(s);
+        if (m.find()) {
+            String num = m.group(1).replace(',', '.');
+            String unit = m.group(2);
+            if ("M".equals(unit)) return num + " مليون يورو";
+            if ("K".equals(unit)) return num + " ألف يورو";
+            return num + " يورو";
+        }
+        if (s.contains("غين")) return s.replace("غين", "مليون جنيه");
+        if (s.contains("جنيه")) return s;
+        return s;
+    }
+
+    private static String name(Map<Integer, String> clubs, Map<Integer, String> countries, int id) {        String n = clubs.get(id);
         if (n != null) return Teams.arabize(n);
         n = countries.get(id);
         if (n != null) return Teams.arabize(n);

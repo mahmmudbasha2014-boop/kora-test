@@ -133,7 +133,7 @@ public class GameRepo {
                 JSONObject et = e.optJSONObject("eventType");
                 ev.type = et != null ? et.optString("name") : "";
                 String pn = players.get(e.optInt("playerId", 0));
-                ev.player = pn != null ? pn : "";
+                ev.player = PlayersAr.fix(pn);
                 ev.home = e.optInt("competitorId", 0) == d.homeId;
                 ev.major = e.optBoolean("isMajor", false);
                 if (ev.minute.length() > 0 && ev.type.length() > 0) d.events.add(ev);

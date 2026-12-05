@@ -81,8 +81,11 @@ public class TransfersAdapter extends BaseAdapter {
         route.setPadding(0, Ui.dp(c, 4), 0, 0);
         card.addView(route);
 
-        String m = it.time > 0 ? Ui.ago(c, it.time) : "";
-        if (it.price.length() > 0) m = m.length() > 0 ? m + " · " + it.price : it.price;
+        String m = it.price;
+        if (it.time > 0) {
+            String ago = Ui.ago(c, it.time);
+            m = m.length() > 0 ? m + " · " + ago : ago;
+        }
         if (m.length() > 0) {
             TextView meta = new TextView(c);
             meta.setText(m);
