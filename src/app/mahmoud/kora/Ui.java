@@ -24,10 +24,24 @@ public class Ui {
         return f.format(new Date(millis));
     }
 
-    public static String dayTime(long millis) {
-        SimpleDateFormat f = new SimpleDateFormat("d MMM HH:mm", new Locale("ar"));
+    private static final String[] MONTHS_AR = {
+            "يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو",
+            "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"};
+
+    public static String dayMonth(long millis) {
+        java.util.Calendar c = java.util.Calendar.getInstance(CAIRO);
+        c.setTimeInMillis(millis);
+        return c.get(java.util.Calendar.DAY_OF_MONTH) + " " + MONTHS_AR[c.get(java.util.Calendar.MONTH)];
+    }
+
+    public static String dayKey(long millis) {
+        SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         f.setTimeZone(CAIRO);
         return f.format(new Date(millis));
+    }
+
+    public static String dayTime(long millis) {
+        return dayMonth(millis) + " " + time(millis);
     }
 
     public static String ago(Context c, long millis) {

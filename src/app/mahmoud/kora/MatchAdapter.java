@@ -20,6 +20,7 @@ public class MatchAdapter extends BaseAdapter {
 
     private final Context c;
     private final List<Object> rows = new ArrayList<Object>();
+    private final String todayKey = Ui.dayKey(System.currentTimeMillis());
 
     public MatchAdapter(Context c, List<Models.MatchItem> items, boolean favouriteFirst) {
         this.c = c;
@@ -147,7 +148,8 @@ public class MatchAdapter extends BaseAdapter {
             st.setText("انتهت");
             st.setTextColor(c.getResources().getColor(R.color.textDim));
         } else {
-            st.setText(Ui.dayTime(m.kickoff));
+            boolean today = todayKey.equals(Ui.dayKey(m.kickoff));
+            st.setText(today ? "" : Ui.dayMonth(m.kickoff));
             st.setTextColor(c.getResources().getColor(R.color.textDim));
         }
         mid.addView(st);

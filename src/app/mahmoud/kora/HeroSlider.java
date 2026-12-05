@@ -78,9 +78,10 @@ public class HeroSlider {
         gap = Ui.dp(c, 10);
         cardW = screenW - Ui.dp(c, 14) * 2 - Ui.dp(c, 30);
         if (cardW < Ui.dp(c, 220)) cardW = Ui.dp(c, 220);
-        count = Math.min(limit, items.size());
+        List<Models.NewsItem> picked = pick(items, limit);
+        count = picked.size();
         for (int i = 0; i < count; i++) {
-            View card = heroCard(items.get(i), click);
+            View card = heroCard(picked.get(i), click);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(cardW, Ui.dp(c, HERO_H));
             lp.setMarginEnd(gap);
             card.setLayoutParams(lp);
@@ -105,6 +106,28 @@ public class HeroSlider {
         updateDots(0);
         h.removeCallbacks(auto);
         if (count > 1) h.postDelayed(auto, 6000);
+    }
+
+    /** Featured pick: items with a photo first, filled up with the newest ones, kept in time order. */
+    private List<Models.NewsItem> pick(List<Models.NewsItem> items, int limit) {
+        List<Models.NewsItem> withImg = new ArrayList<Models.NewsItem>();
+        List<Models.NewsItem> noImg = new ArrayList<Models.NewsItem>();
+        for (Models.NewsItem it : items) {
+            if (it.image != null && it.image.length() > 4) {
+                if (withImg.size() < 5) withImg.add(it);
+            } else if (noImg.size() < limit) {
+                noImg.add(it);
+            }
+        }
+        List<Models.NewsItem> out = new ArrayList<Models.NewsItem>(withImg);
+        int fill = Math.min(limit, Math.max(4, withImg.size()));
+        for (int i = 0; i < noImg.size() && out.size() < fill; i++) out.add(noImg.get(i));
+        java.util.Collections.sort(out, new java.util.Comparator<Models.NewsItem>() {
+            public int compare(Models.NewsItem a, Models.NewsItem b) {
+                return Long.compare(b.time, a.time);
+            }
+        });
+        return out;
     }
 
     public void stopAuto() {
@@ -137,15 +160,17 @@ public class HeroSlider {
             ImgLoader.load(img, it.image, it.title.hashCode());
         }
 
-        TextView letter = new TextView(c);
-        letter.setText(it.source != null && it.source.length() > 0 ? it.source.substring(0, 1) : "ك");
-        letter.setTextSize(64);
-        letter.setTypeface(null, Typeface.BOLD);
-        letter.setTextColor(0x30FFFFFF);
+        TextView mark = new TextView(c);
+        mark.setText("IN GOAL");
+        mark.setTextSize(17);
+        mark.setTypeface(null, Typeface.BOLD);
+        mark.setLetterSpacing(0.14f);
+        mark.setTextColor(0x66F6C64A);
         FrameLayout.LayoutParams llp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT, FrameLayout.LayoutParams.WRAP_CONTENT);
-        llp.gravity = Gravity.CENTER;
-        card.addView(letter, llp);
+        llp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        llp.topMargin = Ui.dp(c, 26);
+        card.addView(mark, llp);
 
         View scrim = new View(c);
         scrim.setBackgroundResource(R.drawable.bg_hero_scrim);
