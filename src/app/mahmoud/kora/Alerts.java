@@ -97,8 +97,8 @@ public class Alerts {
                 if (before != null && !before.equals(now)) {
                     goals++;
                     String minute = m.elapsed > 0 ? m.elapsed + "'" : "مباشر";
-                    notify(c, m.homeAr + " " + m.homeScore + " - " + m.awayScore + " " + m.awayAr,
-                            m.leagueName + " · " + minute + " · هدف");
+                    notify(c, m.homeAr + " " + m.homeScore + "، " + m.awayAr + " " + m.awayScore,
+                            m.leagueName + " · " + minute + " · هدف جديد");
                 }
                 p.edit().putString(key, now).apply();
             }
@@ -125,7 +125,7 @@ public class Alerts {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26
                 ? new Notification.Builder(c, CHANNEL)
                 : new Notification.Builder(c);
-        b.setSmallIcon(R.drawable.ic_launcher)
+        b.setSmallIcon(R.drawable.ic_bell)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setAutoCancel(true)
