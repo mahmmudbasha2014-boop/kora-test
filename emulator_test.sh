@@ -111,8 +111,8 @@ adb exec-out screencap -p > shots/03b_matches_scrolled.png
 tap_text "بكرة"
 sleep 13
 adb exec-out screencap -p > shots/03i_tomorrow.png
-for i in 1 2; do adb shell input swipe $((W/2)) $((H*82/100)) $((W/2)) $((H*20/100)) 220; sleep 1; done
-sleep 2
+adb shell input swipe $((W/2)) $((H*80/100)) $((W/2)) $((H*40/100)) 400
+sleep 3
 adb exec-out screencap -p > shots/03j_tomorrow2.png
 for i in 1 2; do adb shell input swipe $((W/2)) $((H*82/100)) $((W/2)) $((H*20/100)) 220; sleep 1; done
 sleep 2
