@@ -7,6 +7,7 @@ public class PlayersAr {
 
     private static final LinkedHashMap<String, String> FIX = new LinkedHashMap<String, String>();
     private static final LinkedHashMap<String, String> FIXN = new LinkedHashMap<String, String>();
+    private static final LinkedHashMap<String, String> FIXK = new LinkedHashMap<String, String>();
 
 
     static {
@@ -22,7 +23,10 @@ public class PlayersAr {
         FIX.put("ادينسون كافاني", "إدينسون كافاني");
         FIX.put("ارلينغ هالاند", "إيرلينغ هالاند");
         FIX.put("استيفاو", "إستيفاو");
-        for (String k : FIX.keySet()) FIXN.put(norm(k), FIX.get(k));
+        for (String k : FIX.keySet()) {
+            FIXN.put(norm(k), FIX.get(k));
+            FIXK.put(norm(k).replace(" ", ""), FIX.get(k));
+        }
     }
 
     /** Lookup key: drops invisible marks, tatweel and harakat, unifies alef/ya/ta-marbuta forms. */
@@ -48,7 +52,10 @@ public class PlayersAr {
         String n = name.trim().replaceAll("\\s+", " ");
         if (n.length() == 0) return "";
         String v = FIX.get(n);
-        if (v == null) v = FIXN.get(norm(n));
+        String nn = norm(n);
+        if (v == null) v = FIXN.get(nn);
+        if (v == null) v = FIXK.get(nn.replace(" ", ""));
+        if (v == null) v = byTokens(nn);
         if (v != null) return v;
         // the feed sometimes splits a Slavic surname: "ستانكو فيتش" -> "ستانكوفيتش"
         n = n.replaceAll("(\\S) (فيتش|يتش|فتش)\\b", "$1$2");
@@ -65,5 +72,24 @@ public class PlayersAr {
             if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) return true;
         }
         return false;
+    }
+
+    /** Last resort: every word of a known name appears in this one, whatever the order. */
+    private static String byTokens(String name) {
+        String[] have = name.split(" ");
+        for (String k : FIX.keySet()) {
+            String[] want = norm(k).split(" ");
+            if (want.length < 2) continue;
+            boolean all = true;
+            for (int i = 0; i < want.length && all; i++) {
+                boolean found = false;
+                for (int j = 0; j < have.length; j++) {
+                    if (have[j].equals(want[i])) { found = true; break; }
+                }
+                all = found;
+            }
+            if (all) return FIX.get(k);
+        }
+        return null;
     }
 }
