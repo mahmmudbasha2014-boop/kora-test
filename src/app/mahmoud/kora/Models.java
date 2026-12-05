@@ -29,6 +29,7 @@ public class Models {
         public String statusLong = "";
         public int elapsed = -1;
         public long kickoff = 0;
+        public boolean timeUnconfirmed = false;
         public boolean live = false;
         public boolean finished = false;
     }

@@ -144,6 +144,11 @@ public class MatchAdapter extends BaseAdapter {
             score.setTextSize(17);
             score.setTypeface(null, Typeface.BOLD);
             score.setTextColor(c.getResources().getColor(R.color.text));
+        } else if (m.timeUnconfirmed) {
+            score.setText("—");
+            score.setTextSize(16);
+            score.setTypeface(null, Typeface.BOLD);
+            score.setTextColor(c.getResources().getColor(R.color.textDim));
         } else {
             score.setText(Ui.timeAr(m.kickoff));
             score.setTextSize(13.5f);
@@ -167,8 +172,12 @@ public class MatchAdapter extends BaseAdapter {
             st.setText("انتهت");
             st.setTextColor(c.getResources().getColor(R.color.textDim));
         } else {
-            boolean today = todayKey.equals(Ui.dayKey(m.kickoff));
-            st.setText(today ? "" : Ui.dayMonth(m.kickoff));
+            if (m.timeUnconfirmed) {
+                st.setText("التوقيت مش مؤكد");
+            } else {
+                boolean today = todayKey.equals(Ui.dayKey(m.kickoff));
+                st.setText(today ? "" : Ui.dayMonth(m.kickoff));
+            }
             st.setTextColor(c.getResources().getColor(R.color.textDim));
         }
         mid.addView(st);

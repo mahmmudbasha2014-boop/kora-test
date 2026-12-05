@@ -102,6 +102,7 @@ public class MatchRepo {
             if (hs >= 0) m.homeScore = (int) hs;
             if (as >= 0) m.awayScore = (int) as;
             m.kickoff = iso(g.optString("startTime"));
+            m.timeUnconfirmed = unconfirmed(m.kickoff);
             int sg = g.optInt("statusGroup", 2);
             m.statusLong = g.optString("statusText");
             m.live = sg == 3;
@@ -128,6 +129,7 @@ public class MatchRepo {
             m.leagueName = Teams.leagueName(lid) != null ? Teams.leagueName(lid) : "";
             m.group = "أوروبي";
             m.kickoff = iso(e.optString("date"));
+            m.timeUnconfirmed = unconfirmed(m.kickoff);
             JSONObject st = e.optJSONObject("status");
             JSONObject type = st != null ? st.optJSONObject("type") : null;
             if (type != null) {
@@ -159,6 +161,14 @@ public class MatchRepo {
             out.add(m);
         }
         return out;
+    }
+
+    /** A kickoff we cannot trust: missing, or a bare-midnight placeholder for the date. */
+    private static boolean unconfirmed(long kickoff) {
+        if (kickoff <= 0) return true;
+        java.util.Calendar c = java.util.Calendar.getInstance(Ui.CAIRO);
+        c.setTimeInMillis(kickoff);
+        return c.get(java.util.Calendar.HOUR_OF_DAY) == 0 && c.get(java.util.Calendar.MINUTE) == 0;
     }
 
     /** Parses ESPN's "2026-12-05T12:30Z" and 365scores' "...T14:30:00+02:00". */
