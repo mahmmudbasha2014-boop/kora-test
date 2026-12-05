@@ -2,6 +2,34 @@
 set -uo pipefail
 PKG=app.mahmoud.kora
 mkdir -p shots
+
+tap_ui() {
+  adb shell uiautomator dump /sdcard/ui_t.xml >/dev/null 2>&1
+  adb pull /sdcard/ui_t.xml /tmp/ui_t.xml >/dev/null 2>&1
+  XY=$(python3 - "$1" <<'PYEOF'
+import sys,re
+want=sys.argv[1]
+x=open('/tmp/ui_t.xml',encoding='utf-8',errors='replace').read()
+best=''
+for m in re.finditer(r'<node[^>]*>',x):
+    n=m.group(0)
+    t=re.search(r'text="([^"]*)"',n)
+    rid=re.search(r'resource-id="([^"]*)"',n)
+    tt=t.group(1) if t else ''
+    rr=rid.group(1) if rid else ''
+    hit=(tt==want) or (want.startswith('@') and want[1:] in rr)
+    if hit:
+        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
+        if b:
+            a,bb,c,d=map(int,b.groups())
+            best="%d %d"%((a+c)//2,(bb+d)//2)
+            if tt==want: break
+print(best)
+PYEOF
+)
+  if [ -n "$XY" ]; then adb shell input tap $XY; echo "TAP $1 -> $XY"; return 0; fi
+  echo "MISS $1"; return 1
+}
 adb shell settings put global window_animation_scale 0 || true
 adb install -r build/kora-ci.apk || exit 1
 adb logcat -c || true
@@ -43,10 +71,10 @@ sleep 6
 for i in 1 2 3 4 5 6 7; do adb shell input swipe $((W/2)) $((H*82/100)) $((W/2)) $((H*18/100)) 200; sleep 1; done
 sleep 2
 adb exec-out screencap -p > shots/03b_matches_scrolled.png
-adb shell input tap $((W/6)) $TABY
+tap_ui @tab2 || adb shell input tap $((W/6)) $TABY
 sleep 9
 adb exec-out screencap -p > shots/04_standings.png
-adb shell input tap $((W*5/6)) $TABY
+tap_ui @tab0 || adb shell input tap $((W*5/6)) $TABY
 sleep 5
 adb shell input tap $((W/2)) $((H*35/100))
 sleep 14
@@ -56,60 +84,41 @@ sleep 3
 adb exec-out screencap -p > shots/06_news_a.png
 sleep 9
 adb exec-out screencap -p > shots/07_news_b.png
-# ---- notifications: enable, schedule the test alert, background the app, check the shade ----
-adb shell input tap $((W/2)) $TABY
+# ---- notifications: favourite team + alerts on, then a real alert with the app in the background ----
+tap_ui @tab1 || adb shell input tap $((W/2)) $TABY
 sleep 3
+tap_ui @favChip || true
+sleep 2
+adb exec-out screencap -p > shots/08_fav_dialog.png
+tap_ui "الأهلي" || true
+sleep 1
+tap_ui "تم" || true
+sleep 2
 tap_ui @bellChip || true
 sleep 2
 adb shell uiautomator dump /sdcard/ui_nd.xml >/dev/null 2>&1
 adb pull /sdcard/ui_nd.xml shots/ui_notif_dialog.xml >/dev/null 2>&1
-adb exec-out screencap -p > shots/08_notif_dialog.png
-tap_ui "تشغيل الإشعارات" || tap_ui "إيقاف الإشعارات" || true
-sleep 3
+adb exec-out screencap -p > shots/09_notif_dialog.png
+tap_ui "تشغيل الإشعارات" || true
+sleep 7
 tap_ui @bellChip || true
 sleep 2
+adb exec-out screencap -p > shots/09b_notif_dialog_on.png
 tap_ui "اختبار إشعار دلوقتي" || true
 sleep 2
 adb shell input keyevent KEYCODE_HOME
-sleep 16
+sleep 18
 adb shell cmd statusbar expand-notifications >/dev/null 2>&1 || true
 sleep 3
-adb exec-out screencap -p > shots/09_notification_shade.png
+adb exec-out screencap -p > shots/10_notification_shade.png
 adb shell dumpsys notification --noredact > shots/notif.txt 2>/dev/null || true
 adb shell dumpsys activity services app.mahmoud.kora > shots/service.txt 2>/dev/null || true
+echo "NOTIF_LINES=$(grep -c 'pkg=app.mahmoud.kora' shots/notif.txt || true)"
+grep -E 'pkg=app.mahmoud.kora|android.title=|android.text=' shots/notif.txt | head -12 || true
 adb shell input keyevent KEYCODE_BACK
-echo "NOTIF_LINES=$(grep -c 'app.mahmoud.kora' shots/notif.txt || true)"
-grep -A3 'pkg=app.mahmoud.kora' shots/notif.txt | head -20 || true
 
 adb logcat -d -s AndroidRuntime:E > shots/logcat.txt 2>/dev/null || true
 adb logcat -d -s Kora:V > shots/logcat_app.txt 2>/dev/null || true
-tap_ui() {
-  adb shell uiautomator dump /sdcard/ui_t.xml >/dev/null 2>&1
-  adb pull /sdcard/ui_t.xml /tmp/ui_t.xml >/dev/null 2>&1
-  XY=$(python3 - "$1" <<'PYEOF'
-import sys,re
-want=sys.argv[1]
-x=open('/tmp/ui_t.xml',encoding='utf-8',errors='replace').read()
-best=''
-for m in re.finditer(r'<node[^>]*>',x):
-    n=m.group(0)
-    t=re.search(r'text="([^"]*)"',n)
-    rid=re.search(r'resource-id="([^"]*)"',n)
-    tt=t.group(1) if t else ''
-    rr=rid.group(1) if rid else ''
-    hit=(tt==want) or (want.startswith('@') and want[1:] in rr)
-    if hit:
-        b=re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"',n)
-        if b:
-            a,bb,c,d=map(int,b.groups())
-            best="%d %d"%((a+c)//2,(bb+d)//2)
-            if tt==want: break
-print(best)
-PYEOF
-)
-  if [ -n "$XY" ]; then adb shell input tap $XY; echo "TAP $1 -> $XY"; return 0; fi
-  echo "MISS $1"; return 1
-}
 
 echo "RESULT"
 echo "fatal_count=$(grep -c 'FATAL EXCEPTION' shots/logcat.txt || true)"
