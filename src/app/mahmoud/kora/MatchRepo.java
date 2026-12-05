@@ -32,6 +32,12 @@ public class MatchRepo {
         return f.format(c.getTime());
     }
 
+    public static long dayMillis(int offset) {
+        Calendar c = Calendar.getInstance(Ui.CAIRO);
+        c.add(Calendar.DAY_OF_MONTH, offset);
+        return c.getTimeInMillis();
+    }
+
     public static List<Models.MatchItem> matches(String date, boolean force) throws Exception {
         Long at = cacheAt.get(date);
         if (!force && at != null && System.currentTimeMillis() - at < 2 * 60 * 1000L) {
@@ -101,6 +107,9 @@ public class MatchRepo {
             if (hs >= 0) m.homeScore = (int) hs;
             if (as >= 0) m.awayScore = (int) as;
             m.kickoff = iso(g.optString("startTime"));
+            m.gameId = g.optLong("id", 0);
+            m.homeId = h.optInt("id", 0);
+            m.awayId = a.optInt("id", 0);
             m.timeUnconfirmed = unconfirmed(m.kickoff);
             int sg = g.optInt("statusGroup", 2);
             m.statusLong = g.optString("statusText");
@@ -131,7 +140,7 @@ public class MatchRepo {
     }
 
     /** Parses ESPN's "2026-12-05T12:30Z" and 365scores' "...T14:30:00+02:00". */
-    private static long iso(String s) {
+    public static long iso(String s) {
         if (s == null) return 0;
         String t = s.trim();
         if (t.length() < 16) return 0;

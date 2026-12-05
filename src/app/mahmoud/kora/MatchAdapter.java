@@ -193,6 +193,16 @@ public class MatchAdapter extends BaseAdapter {
         away.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         card.addView(away);
 
+        TextView arrow = new TextView(c);
+        arrow.setText("❮");
+        arrow.setTextSize(11);
+        arrow.setTextColor(c.getResources().getColor(R.color.dotOff));
+        LinearLayout.LayoutParams alp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        alp.setMarginStart(Ui.dp(c, 4));
+        arrow.setLayoutParams(alp);
+        card.addView(arrow);
+
         return card;
     }
 }

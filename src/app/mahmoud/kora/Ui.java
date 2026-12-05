@@ -52,6 +52,21 @@ public class Ui {
         return c.get(java.util.Calendar.DAY_OF_MONTH) + " " + MONTHS_AR[c.get(java.util.Calendar.MONTH)];
     }
 
+    private static final String[] WEEKDAYS_AR = {
+            "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت"};
+
+    public static String weekdayAr(long millis) {
+        java.util.Calendar c = java.util.Calendar.getInstance(CAIRO);
+        c.setTimeInMillis(millis);
+        return WEEKDAYS_AR[c.get(java.util.Calendar.DAY_OF_WEEK) - 1];
+    }
+
+    public static int dayOfMonth(long millis) {
+        java.util.Calendar c = java.util.Calendar.getInstance(CAIRO);
+        c.setTimeInMillis(millis);
+        return c.get(java.util.Calendar.DAY_OF_MONTH);
+    }
+
     public static String dayKey(long millis) {
         SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd", Locale.US);
         f.setTimeZone(CAIRO);

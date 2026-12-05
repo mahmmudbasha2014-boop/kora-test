@@ -16,6 +16,9 @@ public class Models {
     }
 
     public static class MatchItem {
+        public long gameId = 0;
+        public int homeId = 0;
+        public int awayId = 0;
         public int leagueId = 0;
         public String leagueName = "";
         public String group = "";

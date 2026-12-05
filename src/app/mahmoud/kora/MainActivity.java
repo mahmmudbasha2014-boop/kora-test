@@ -183,6 +183,22 @@ public class MainActivity extends Activity {
         startActivity(i);
     }
 
+    private void openMatch(Models.MatchItem m) {
+        if (m == null || m.gameId <= 0) return;
+        Intent i = new Intent(this, MatchDetailActivity.class);
+        i.putExtra("gameId", m.gameId);
+        i.putExtra("leagueId", m.leagueId);
+        i.putExtra("leagueName", m.leagueName);
+        i.putExtra("home", m.homeAr);
+        i.putExtra("away", m.awayAr);
+        i.putExtra("status", m.statusLong);
+        i.putExtra("hs", m.homeScore);
+        i.putExtra("as", m.awayScore);
+        i.putExtra("group", m.live ? 3 : (m.finished ? 4 : 2));
+        i.putExtra("kickoff", m.kickoff);
+        startActivity(i);
+    }
+
     // ---------------------------------------------------------------- news
 
     private class NewsPage {
@@ -353,7 +369,8 @@ public class MainActivity extends Activity {
         final StatePanel panel;
         final TextView summary;
         final ListView list;
-        final TextView c0, c1, c2;
+        final TextView[] dayChips = new TextView[7];
+        final int[] DAYS = {-1, 0, 1, 2, 3, 4, 5};
         int day = 0;
         long lastLoad = 0;
         boolean loaded = false;
@@ -369,12 +386,19 @@ public class MainActivity extends Activity {
             HorizontalScrollView hs = new HorizontalScrollView(MainActivity.this);
             hs.setHorizontalScrollBarEnabled(false);
             LinearLayout bar = chipRow();
-            c0 = makeChip("أمس");
-            c1 = makeChip("اليوم");
-            c2 = makeChip("غدًا");
-            bar.addView(c0);
-            bar.addView(c1);
-            bar.addView(c2);
+            for (int i = 0; i < DAYS.length; i++) {
+                final int off = DAYS[i];
+                TextView ch = makeChip(dayLabel(off));
+                ch.setOnClickListener(new View.OnClickListener() {
+                    public void onClick(View v) {
+                        day = off;
+                        paint();
+                        reload();
+                    }
+                });
+                dayChips[i] = ch;
+                bar.addView(ch);
+            }
             hs.addView(bar);
             root.addView(hs);
 
@@ -400,23 +424,27 @@ public class MainActivity extends Activity {
             root.addView(list, new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f));
 
-            View.OnClickListener click = new View.OnClickListener() {
-                public void onClick(View v) {
-                    day = v == c0 ? -1 : v == c1 ? 0 : 1;
-                    paint();
-                    reload();
+            list.setOnItemClickListener(new android.widget.AdapterView.OnItemClickListener() {
+                public void onItemClick(android.widget.AdapterView<?> parent, View v, int pos, long id) {
+                    Object o = list.getAdapter() == null ? null : list.getAdapter().getItem(pos);
+                    if (o instanceof Models.MatchItem) openMatch((Models.MatchItem) o);
                 }
-            };
-            c0.setOnClickListener(click);
-            c1.setOnClickListener(click);
-            c2.setOnClickListener(click);
+            });
             paint();
         }
 
+        String dayLabel(int off) {
+            if (off == -1) return "أمس";
+            if (off == 0) return "النهاردة";
+            if (off == 1) return "بكرة";
+            long ms = MatchRepo.dayMillis(off);
+            return Ui.weekdayAr(ms) + " " + Ui.dayOfMonth(ms);
+        }
+
         void paint() {
-            Ui.chipState(c0, day == -1);
-            Ui.chipState(c1, day == 0);
-            Ui.chipState(c2, day == 1);
+            for (int i = 0; i < DAYS.length; i++) {
+                Ui.chipState(dayChips[i], DAYS[i] == day);
+            }
         }
 
         void loadIfNeeded() {
@@ -443,7 +471,7 @@ public class MainActivity extends Activity {
                         final List<Models.MatchItem> items = MatchRepo.matches(MatchRepo.day(d), true);
                         ui.post(new Runnable() {
                             public void run() {
-                                String label = d == -1 ? "أمس" : d == 0 ? "النهاردة" : "بكرة";
+                                String label = dayLabel(d);
                                 if (items.isEmpty()) {
                                     summary.setVisibility(View.GONE);
                                     list.setAdapter(null);
@@ -476,7 +504,7 @@ public class MainActivity extends Activity {
         final StatePanel panel;
         final ListView list;
         final List<TextView> chips = new ArrayList<TextView>();
-        int league = 233;
+        int league = Teams.LEAGUE_IDS[0];
         long lastLoad = 0;
         boolean loaded = false;
 

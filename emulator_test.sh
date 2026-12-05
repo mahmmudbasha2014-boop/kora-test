@@ -27,6 +27,15 @@ sleep 3
 adb shell input tap $((W/2)) $TABY
 sleep 10
 adb exec-out screencap -p > shots/03_matches.png
+# open the first match card: full match page with live minute and event feed
+adb shell input tap $((W/2)) $((H*30/100))
+sleep 9
+adb exec-out screencap -p > shots/03e_match_detail.png
+adb shell input swipe $((W/2)) $((H*78/100)) $((W/2)) $((H*30/100)) 250
+sleep 2
+adb exec-out screencap -p > shots/03f_match_detail2.png
+adb shell input keyevent KEYCODE_BACK
+sleep 3
 # one small scroll: the late Premier League kickoffs
 adb shell input swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*45/100)) 250
 sleep 3

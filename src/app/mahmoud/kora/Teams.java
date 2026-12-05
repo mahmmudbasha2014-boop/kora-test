@@ -7,8 +7,8 @@ import java.util.List;
 /** League ids, Arabic names for leagues and clubs, favourite-team presets. */
 public class Teams {
 
-    /** api-football league ids we show, in display order. */
-    public static final int[] LEAGUE_IDS = {233, 39, 140, 135, 78, 61, 2};
+    /** Standings competitions (365scores ids), in display order. */
+    public static final int[] LEAGUE_IDS = {552, 7, 11, 17, 25, 35, 572, 649, 624};
 
     public static final String[] LEAGUE_AR = {
             "الدوري المصري",
@@ -17,7 +17,9 @@ public class Teams {
             "الدوري الإيطالي",
             "الدوري الألماني",
             "الدوري الفرنسي",
-            "دوري أبطال أوروبا"
+            "دوري أبطال أوروبا",
+            "الدوري السعودي",
+            "دوري أبطال أفريقيا"
     };
 
     /** Match-day competitions (365scores ids): id, Arabic name, section. */
@@ -176,6 +178,20 @@ public class Teams {
         AR.put("Frosinone", "فروزينوني");
         AR.put("Parma", "بارما");
         AR.put("Como", "كومو");
+        AR.put("Hellas Verona", "هيلاس فيرونا");
+        AR.put("Pisa", "بيزا");
+        AR.put("Cremonese", "كريمونيزي");
+        AR.put("Coventry City", "كوفنتري سيتي");
+        AR.put("Coventry", "كوفنتري سيتي");
+        AR.put("Hull", "هال سيتي");
+        // city names the source sometimes uses for the club
+        AR.put("Rome", "روما");
+        AR.put("Turin", "تورينو");
+        AR.put("Naples", "نابولي");
+        AR.put("Florence", "فيورنتينا");
+        AR.put("Munich", "ميونخ");
+        AR.put("Milano", "ميلان");
+        AR.put("Milan", "ميلان");
         AR.put("Venezia", "فينيسيا");
         AR.put("Freiburg", "فرايبورج");
         AR.put("Wolfsburg", "فولفسبورج");
@@ -263,6 +279,34 @@ public class Teams {
             {"v", "ف"}, {"w", "و"}, {"x", "كس"}, {"y", "ي"}, {"z", "ز"}
     };
 
+    /** City-style or source-specific names normalised to the club's Arabic name. */
+    private static final LinkedHashMap<String, String> FIX = new LinkedHashMap<String, String>();
+
+    static {
+        FIX.put("ميلانو", "ميلان");
+        FIX.put("إنتر ميلانو", "إنتر ميلان");
+        FIX.put("انتر ميلانو", "إنتر ميلان");
+        FIX.put("إنترناسيونالي", "إنتر ميلان");
+        FIX.put("انترناسيونالي", "إنتر ميلان");
+        FIX.put("انترنازيونالي", "إنتر ميلان");
+        FIX.put("يوفنتوس تورينو", "يوفنتوس");
+        FIX.put("جنوة", "جنوى");
+        FIX.put("نابولي كالتشيو", "نابولي");
+        FIX.put("روما كالتشيو", "روما");
+        FIX.put("لاتسيو روما", "لاتسيو");
+        FIX.put("فيورنتينا فيولا", "فيورنتينا");
+        FIX.put("ميلان كالتشيو", "ميلان");
+        FIX.put("البنك الاهلي", "البنك الأهلي");
+        FIX.put("بترول اسيوط", "بترول أسيوط");
+        FIX.put("ابو قير للاسمدة", "أبو قير للأسمدة");
+    }
+
+    private static String fix(String ar) {
+        if (ar == null) return "";
+        String v = FIX.get(ar);
+        return v != null ? v : ar;
+    }
+
     private static String lookup(String name) {
         if (name == null) return null;
         String v = NamesAr.get(name);
@@ -275,8 +319,10 @@ public class Teams {
         if (name == null) return "";
         String t = name.trim();
         if (t.length() == 0) return "";
-        String v = lookup(t);
+        String v = AR.get(t);
         if (v != null) return v;
+        v = NamesAr.get(t);
+        if (v != null) return fix(v);
         String norm = t.replace('-', ' ').replaceAll("\\s+", " ").trim();
         v = lookup(norm);
         if (v != null) return v;
@@ -288,9 +334,22 @@ public class Teams {
                 .replaceAll("^(AS|SC|AC|AFC|FC|CF|SV|VfB|VfL|RC|CD|UD|RCD|SSC|SS|US|1\\.)\\s+", "")
                 .replaceAll("\\s+(FC|SC|CF|AC|07|04|05|09|1899|1900)$", "")
                 .trim();
-        v = lookup(shortName);
+        v = AR.get(shortName);
         if (v != null) return v;
-        return hasLatin(t) ? translit(t) : t;
+        v = NamesAr.get(shortName);
+        if (v != null) return fix(v);
+        String bare = plain
+                .replaceAll("(?i)\\s+(city|united|town|rovers|wanderers|athletic|club|calcio)$", "")
+                .replaceAll("(?i)^(fc|ac|as|sc|cf|afc|ss|ssc|us|rc|cd|ud|sv)\\s+", "")
+                .trim();
+        if (bare.length() > 0 && !bare.equals(plain)) {
+            v = AR.get(bare);
+            if (v != null) return v;
+            v = NamesAr.get(bare);
+            if (v != null) return fix(v);
+            return fix(hasLatin(bare) ? translit(bare) : bare);
+        }
+        return fix(hasLatin(t) ? translit(t) : t);
     }
 
     public static String ar(String en) {
