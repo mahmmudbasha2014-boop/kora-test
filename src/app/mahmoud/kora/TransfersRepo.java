@@ -95,6 +95,11 @@ public class TransfersRepo {
             if (o == null) continue;
             Item it = new Item();
             String pl = players.get(o.optInt("athleteId", 0));
+            StringBuilder dbg = new StringBuilder();
+            if (pl != null) {
+                for (int ci = 0; ci < pl.length(); ci++) dbg.append(Integer.toHexString(pl.charAt(ci))).append(' ');
+            }
+            android.util.Log.i("KoraDbg", "raw=[" + pl + "] fixed=[" + PlayersAr.fix(pl) + "] cp=" + dbg);
             it.player = PlayersAr.fix(pl);
             it.from = name(clubs, countries, o.optInt("origin", 0));
             it.to = name(clubs, countries, o.optInt("target", 0));

@@ -1,34 +1,29 @@
-# v1.9 state (17:41 Dec 5)
+# v1.9 DELIVERED (18:04 Dec 5) - one open bug
 
-Built: build/kora-1.9-release.apk (versionCode 12, versionName 1.9), signed with
-keys/kora-release.jks (cert 28d391bf...). Source pushed to kora-test.
+Drive file updated (same id 1hjeaeGtAjfhNTT1nE7R2Lp5PXZ3u5nv7) with
+build/kora-1.9-release.apk (versionCode 12, versionName 1.9), cert 28d391bf...
+Verified on emulator (run 578621c9, 0 FATAL): crests on match cards + standings
+(names now one line), TV channel from yallakora, countdown, fixtures screen
+(123 matches for the Egyptian league, grouped by round).
 
-## Already verified on the emulator (run 47536541145, screenshots /tmp/s21)
-- Team crests on every match card (matches list) - confirmed visually.
-- TV channel line from the yallakora scrape: "beIN SPORTS 1", "beIN SPORTS 2" under
-  the kickoff time - confirmed. Note: yallakora blocks this sandbox's IP (403) but
-  the GitHub runner can reach it.
-- Countdown line: "المباراة الجاية: X × Y — بعد 34:30", ticks every second - confirmed.
-- No FATAL in logcat.
+## OPEN BUG: Mac Allister name still shows the feed spelling
+The transfers row still reads "اليكسيس ماك اليستر" although:
+- the feed string is byte-identical to the FIX key (verified: 18 chars,
+  U+0627 U+0644 U+064A ... from transfers/?competitions=552,7 -> athletes[].name)
+- PlayersAr.fix is called at TransfersRepo.java:98 and the adapter prints it.player
+- the pushed repo source contains FIX/FIXN/FIXK/byTokens/byFragment (verified)
+- a standalone JVM test returns the corrected name for the exact key
 
-## Still to verify
-1. FixturesActivity ("جدول البطولات", full fixture list per competition).
-   Latest run launched it directly with:
-   adb shell am start -n app.mahmoud.kora/.FixturesActivity
-   (pushed as e4792e3d). Check shots/03g_fixtures.png and 03h_fixtures2.png.
-   The chip in the day strip is partly off-screen, so tapping by text failed.
-2. Standings crests (shots/04_standings.png) - the earlier run's shot showed the
-   launcher because the app had been closed; re-check in the new run.
-3. Match detail page: channel row + stadium + referee (03e/03f).
+So the value reaching the TextView is not the one being fixed. Next step: build a
+debug APK that logs the raw string (Log.i("Kora","raw=[" + pl + "] cp=" + dump))
+inside TransfersRepo before the fix, push, then read the CI logcat artifact
+(logcat_app.txt) to see the actual runtime bytes. Do NOT claim it fixed until the
+screenshot shows "أليكسيس ماك أليستر".
 
-## Then
-- Upload build/kora-1.9-release.apk over Drive file 1hjeaeGtAjfhNTT1nE7R2Lp5PXZ3u5nv7
-  with `tools google-drive update --file-id ... --file-path ... --mime-type application/vnd.android.package-archive`.
-- Report to main: what changed, emulator-tested, Drive link, screenshots.
-
-## API note
-GitHub API on this sandbox is flaky (intermittent 404 on /actions endpoints).
-Always send -H "User-Agent: kora-build". Artifact zip: first GET the
-/repos/.../actions/artifacts/<id>/zip without -L to capture the 302 location,
-then curl -L that blob URL without the auth header. List artifacts with
-/repos/.../actions/artifacts?per_page=6 to find the newest shots id.
+## Build/push reminders
+- Build: export PATH=/home/sandbox/jdk-17.0.21.1+2/bin:/home/sandbox/sdk/build-tools/34.0.0:$PATH
+  ANDROID_HOME=/home/sandbox/sdk VERSION_CODE=12 VERSION_NAME=1.9 ./ci_build.sh
+- Sign: apksigner --ks keys/kora-release.jks (pass in keys/pass.txt)
+- Push: python3 /tmp/push_generic.py /home/sandbox/kora-app kora-test "<msg>"
+- GitHub API: -H "User-Agent: kora-build"; /actions endpoints 404 intermittently,
+  retry. Artifact zip: capture the 302 without -L, then curl -L the blob URL.
