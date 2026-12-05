@@ -99,7 +99,7 @@ public class TransfersRepo {
             if (pl != null) {
                 for (int ci = 0; ci < pl.length(); ci++) dbg.append(Integer.toHexString(pl.charAt(ci))).append(' ');
             }
-            android.util.Log.i("KoraDbg", "raw=[" + pl + "] fixed=[" + PlayersAr.fix(pl) + "] cp=" + dbg);
+            android.util.Log.i("Kora", "raw=[" + pl + "] fixed=[" + PlayersAr.fix(pl) + "] cp=" + dbg);
             it.player = PlayersAr.fix(pl);
             it.from = name(clubs, countries, o.optInt("origin", 0));
             it.to = name(clubs, countries, o.optInt("target", 0));
