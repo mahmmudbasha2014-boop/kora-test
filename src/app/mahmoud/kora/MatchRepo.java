@@ -186,14 +186,26 @@ public class MatchRepo {
         return s.equals("FT") || s.equals("AET") || s.equals("PEN") || s.equals("AWD") || s.equals("WO");
     }
 
+    /** Parses ESPN's "2026-12-05T12:30Z" and api-football's "...:00+02:00" shapes. */
     private static long iso(String s) {
+        if (s == null) return 0;
+        String t = s.trim();
+        if (t.length() < 16) return 0;
         try {
-            SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US);
+            if (t.length() > 19 && (t.charAt(19) == '+' || t.charAt(19) == '-')) {
+                SimpleDateFormat f = new SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ssXXX", Locale.US);
+                f.setTimeZone(TimeZoneUTC());
+                return f.parse(t).getTime();
+            }
+            if (t.endsWith("Z")) t = t.substring(0, t.length() - 1);
+            if (t.length() > 19) t = t.substring(0, 19);
+            SimpleDateFormat f = new SimpleDateFormat(
+                    t.length() >= 19 ? "yyyy-MM-dd'T'HH:mm:ss" : "yyyy-MM-dd'T'HH:mm", Locale.US);
             f.setTimeZone(TimeZoneUTC());
-            if (s != null && s.length() >= 19) return f.parse(s.substring(0, 19)).getTime();
+            return f.parse(t).getTime();
         } catch (Exception ignored) {
+            return 0;
         }
-        return 0;
     }
 
     private static java.util.TimeZone TimeZoneUTC() {

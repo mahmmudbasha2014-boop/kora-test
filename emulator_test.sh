@@ -34,7 +34,10 @@ adb shell input tap $((W/2)) $((H*35/100))
 sleep 14
 adb exec-out screencap -p > shots/05_article.png
 adb shell input keyevent KEYCODE_BACK
-sleep 2
+sleep 3
+adb exec-out screencap -p > shots/06_news_a.png
+sleep 9
+adb exec-out screencap -p > shots/07_news_b.png
 adb logcat -d -s AndroidRuntime:E > shots/logcat.txt 2>/dev/null || true
 adb logcat -d -s Kora:V > shots/logcat_app.txt 2>/dev/null || true
 echo "RESULT"
