@@ -108,8 +108,7 @@ for i in 1 2 3 4 5 6; do adb shell input swipe $((W/2)) $((H*82/100)) $((W/2)) $
 sleep 2
 adb exec-out screencap -p > shots/03b_matches_scrolled.png
 
-# the fixtures screen: launch it directly, the chip sits at the edge of the strip
-adb shell am start -n app.mahmoud.kora/.FixturesActivity >/dev/null 2>&1
+tap_text "جدول البطولات"
 sleep 14
 adb exec-out screencap -p > shots/03g_fixtures.png
 adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*30/100)) 250

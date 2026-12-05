@@ -463,6 +463,17 @@ public class MainActivity extends Activity {
             HorizontalScrollView hs = new HorizontalScrollView(MainActivity.this);
             hs.setHorizontalScrollBarEnabled(false);
             LinearLayout bar = chipRow();
+            TextView allComps = makeChip("جدول البطولات");
+            allComps.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View v) {
+                    startActivity(new Intent(MainActivity.this, FixturesActivity.class));
+                }
+            });
+            LinearLayout.LayoutParams acLp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            acLp.setMarginEnd(Ui.dp(MainActivity.this, 6));
+            allComps.setLayoutParams(acLp);
+            bar.addView(allComps);
             for (int i = 0; i < DAYS.length; i++) {
                 final int off = DAYS[i];
                 TextView ch = makeChip(dayLabel(off));
@@ -476,13 +487,6 @@ public class MainActivity extends Activity {
                 dayChips[i] = ch;
                 bar.addView(ch);
             }
-            TextView allComps = makeChip("جدول البطولات");
-            allComps.setOnClickListener(new View.OnClickListener() {
-                public void onClick(View v) {
-                    startActivity(new Intent(MainActivity.this, FixturesActivity.class));
-                }
-            });
-            bar.addView(allComps);
             hs.addView(bar);
             root.addView(hs);
 
