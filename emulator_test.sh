@@ -25,11 +25,15 @@ sleep 3
 adb shell input tap $((W/2)) $TABY
 sleep 10
 adb exec-out screencap -p > shots/03_matches.png
-# scroll the match list to catch the Arab/African sections and live rows
-adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*30/100)) 300
+# yesterday: finished matches show the final score
+adb shell input tap $((W*86/100)) $CHIPY
+sleep 8
+adb exec-out screencap -p > shots/03c_matches_yesterday.png
+adb shell input tap $((W*50/100)) $CHIPY
+sleep 6
+# scroll to the bottom of today's list for the Arab/African sections and live rows
+for i in 1 2 3 4 5 6 7; do adb shell input swipe $((W/2)) $((H*82/100)) $((W/2)) $((H*18/100)) 200; sleep 1; done
 sleep 2
-adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*30/100)) 300
-sleep 3
 adb exec-out screencap -p > shots/03b_matches_scrolled.png
 adb shell input tap $((W/6)) $TABY
 sleep 9
