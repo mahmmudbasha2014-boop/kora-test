@@ -249,24 +249,97 @@ public class Teams {
         AR.put("1. FC Koln", "كولن");
     }
 
-    public static String ar(String en) {
-        if (en == null) return "";
-        String v = AR.get(en);
+    private static final String[][] DIG = {
+            {"tch", "تش"}, {"sch", "ش"}, {"ch", "تش"}, {"sh", "ش"}, {"th", "ث"}, {"kh", "خ"},
+            {"gh", "غ"}, {"ph", "ف"}, {"ck", "ك"}, {"qu", "كو"}, {"oo", "و"}, {"ou", "و"},
+            {"ee", "ي"}, {"ea", "ي"}, {"ai", "اي"}, {"ay", "اي"}, {"ei", "ي"}, {"ey", "ي"},
+            {"au", "او"}, {"oa", "و"}, {"ue", "و"}, {"ie", "ي"}
+    };
+
+    private static final String[][] ONE = {
+            {"a", "ا"}, {"b", "ب"}, {"c", "ك"}, {"d", "د"}, {"e", "ي"}, {"f", "ف"}, {"g", "ج"},
+            {"h", "ه"}, {"i", "ي"}, {"j", "ج"}, {"k", "ك"}, {"l", "ل"}, {"m", "م"}, {"n", "ن"},
+            {"o", "و"}, {"p", "ب"}, {"q", "ق"}, {"r", "ر"}, {"s", "س"}, {"t", "ت"}, {"u", "و"},
+            {"v", "ف"}, {"w", "و"}, {"x", "كس"}, {"y", "ي"}, {"z", "ز"}
+    };
+
+    private static String lookup(String name) {
+        if (name == null) return null;
+        String v = NamesAr.get(name);
         if (v != null) return v;
-        String norm = en.replace('-', ' ').replaceAll("\\s+", " ").trim();
-        v = AR.get(norm);
+        return AR.get(name);
+    }
+
+    /** Any club name that reaches the UI comes back in Arabic: dictionary first, then sound-alike. */
+    public static String arabize(String name) {
+        if (name == null) return "";
+        String t = name.trim();
+        if (t.length() == 0) return "";
+        String v = lookup(t);
         if (v != null) return v;
-        String plain = java.text.Normalizer.normalize(en, java.text.Normalizer.Form.NFD)
+        String norm = t.replace('-', ' ').replaceAll("\\s+", " ").trim();
+        v = lookup(norm);
+        if (v != null) return v;
+        String plain = java.text.Normalizer.normalize(t, java.text.Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "").replace('-', ' ').replaceAll("\\s+", " ").trim();
-        v = AR.get(plain);
+        v = lookup(plain);
         if (v != null) return v;
-        // "AS Roma" -> "Roma", "SC Paderborn 07" -> "Paderborn", "1. FC Koln" -> "Koln"
         String shortName = plain
                 .replaceAll("^(AS|SC|AC|AFC|FC|CF|SV|VfB|VfL|RC|CD|UD|RCD|SSC|SS|US|1\\.)\\s+", "")
                 .replaceAll("\\s+(FC|SC|CF|AC|07|04|05|09|1899|1900)$", "")
                 .trim();
-        v = AR.get(shortName);
-        return v != null ? v : en;
+        v = lookup(shortName);
+        if (v != null) return v;
+        return hasLatin(t) ? translit(t) : t;
+    }
+
+    public static String ar(String en) {
+        return arabize(en);
+    }
+
+    private static boolean hasLatin(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) return true;
+        }
+        return false;
+    }
+
+    private static String translit(String s) {
+        String l = s.toLowerCase(java.util.Locale.US);
+        StringBuilder out = new StringBuilder();
+        int i = 0;
+        while (i < l.length()) {
+            char c = l.charAt(i);
+            boolean matched = false;
+            for (String[] d : DIG) {
+                if (l.startsWith(d[0], i)) {
+                    out.append(d[1]);
+                    i += d[0].length();
+                    matched = true;
+                    break;
+                }
+            }
+            if (matched) continue;
+            if (c == ' ') {
+                out.append(' ');
+                i++;
+                continue;
+            }
+            if (c < 'a' || c > 'z') {
+                i++;
+                continue;
+            }
+            for (String[] o : ONE) {
+                if (o[0].charAt(0) == c) {
+                    out.append(o[1]);
+                    break;
+                }
+            }
+            i++;
+        }
+        String r = out.toString().trim();
+        return r.length() == 0 ? s : r;
     }
 
     /** Favourite choices: {key used for filtering, Arabic label}. */

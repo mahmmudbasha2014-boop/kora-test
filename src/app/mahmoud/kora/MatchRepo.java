@@ -47,14 +47,13 @@ public class MatchRepo {
             }
         }
         if (out.isEmpty()) {
-            android.util.Log.w("Kora", "365 empty, falling back to ESPN");
-            for (String[] pair : Teams.ESPN) {
-                try {
-                    out.addAll(fromEspn(pair[0], pair[1], date));
-                } catch (Exception ignored) {
-                }
-            }
+            android.util.Log.w("Kora", "source returned no matches for " + date);
         }
+        int latin = 0;
+        for (Models.MatchItem m : out) {
+            if (hasLatin(m.homeAr) || hasLatin(m.awayAr)) latin++;
+        }
+        if (latin > 0) android.util.Log.w("Kora", "latin names left: " + latin);
         Collections.sort(out, new Comparator<Models.MatchItem>() {
             public int compare(Models.MatchItem a, Models.MatchItem b) {
                 int la = compOrder(a.leagueId), lb = compOrder(b.leagueId);
@@ -95,8 +94,8 @@ public class MatchRepo {
             m.group = group;
             m.home = h.optString("name");
             m.away = a.optString("name");
-            m.homeAr = m.home;
-            m.awayAr = m.away;
+            m.homeAr = Teams.arabize(m.home);
+            m.awayAr = Teams.arabize(m.away);
             double hs = h.optDouble("score", -1);
             double as = a.optDouble("score", -1);
             if (hs >= 0) m.homeScore = (int) hs;
@@ -114,53 +113,13 @@ public class MatchRepo {
         return out;
     }
 
-    private static List<Models.MatchItem> fromEspn(String leagueId, String slug, String date) throws Exception {
-        String body = Net.get(ESPN + slug + "/scoreboard?dates=" + date.replace("-", ""));
-        JSONObject root = new JSONObject(body);
-        JSONArray events = root.optJSONArray("events");
-        List<Models.MatchItem> out = new ArrayList<Models.MatchItem>();
-        if (events == null) return out;
-        int lid = Integer.parseInt(leagueId);
-        for (int i = 0; i < events.length(); i++) {
-            JSONObject e = events.optJSONObject(i);
-            if (e == null) continue;
-            Models.MatchItem m = new Models.MatchItem();
-            m.leagueId = lid;
-            m.leagueName = Teams.leagueName(lid) != null ? Teams.leagueName(lid) : "";
-            m.group = "أوروبي";
-            m.kickoff = iso(e.optString("date"));
-            m.timeUnconfirmed = unconfirmed(m.kickoff);
-            JSONObject st = e.optJSONObject("status");
-            JSONObject type = st != null ? st.optJSONObject("type") : null;
-            if (type != null) {
-                m.finished = type.optBoolean("completed");
-                m.live = "in".equals(type.optString("state"));
-            }
-            JSONArray comps = e.optJSONArray("competitions");
-            if (comps != null && comps.length() > 0) {
-                JSONArray cs = comps.optJSONObject(0).optJSONArray("competitors");
-                if (cs != null) {
-                    for (int j = 0; j < cs.length(); j++) {
-                        JSONObject c = cs.optJSONObject(j);
-                        String side = c.optString("homeAway");
-                        JSONObject team = c.optJSONObject("team");
-                        String name = team != null ? team.optString("displayName") : "";
-                        int sc = c.optInt("score", -1);
-                        if ("home".equals(side)) {
-                            m.home = name;
-                            m.homeScore = sc;
-                        } else {
-                            m.away = name;
-                            m.awayScore = sc;
-                        }
-                    }
-                }
-            }
-            m.homeAr = Teams.ar(m.home);
-            m.awayAr = Teams.ar(m.away);
-            out.add(m);
+    private static boolean hasLatin(String s) {
+        if (s == null) return false;
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')) return true;
         }
-        return out;
+        return false;
     }
 
     /** A kickoff we cannot trust: missing, or a bare-midnight placeholder for the date. */

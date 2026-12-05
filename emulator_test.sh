@@ -6,7 +6,9 @@ adb shell settings put global window_animation_scale 0 || true
 adb install -r build/kora-ci.apk || exit 1
 adb logcat -c || true
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
-sleep 16
+sleep 2
+adb exec-out screencap -p > shots/00_loading.png
+sleep 14
 SIZE=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: //p' | tail -1)
 W=${SIZE%x*}; H=${SIZE#*x}
 echo "SCREEN ${W}x${H}"
