@@ -716,7 +716,7 @@ void loadIfNeeded() {
             nextCard.bind(pick, why[0]);
         }
 
-        /** Importance first (derby, big team, cup tie, big league), then the soonest kickoff. */
+        /** Importance first (derby, two big clubs, big club, cup tie, your team), then the soonest kickoff. */
         Models.MatchItem featuredOf(List<Models.MatchItem> src, String[] whyOut) {
             Models.MatchItem pick = null;
             String pickWhy = null;
@@ -727,22 +727,23 @@ void loadIfNeeded() {
                 int score = 0;
                 String why = m.leagueName;
                 String derby = derbyName(m.home, m.away);
-                boolean bigTeam = isBigTeam(m.home) || isBigTeam(m.away);
-                boolean fav = Store.isFavourite(MainActivity.this, m.home)
+                int big = bigCount(m);
+                boolean favourite = Store.isFavourite(MainActivity.this, m.home)
                         || Store.isFavourite(MainActivity.this, m.away);
                 boolean cup = m.leagueName.contains("كأس") || m.leagueName.contains("كوبا");
+                score += big * 300;
                 if (derby != null) {
                     score += 800;
                     why = derby + " · " + m.leagueName;
-                } else if (bigTeam) {
-                    score += 700;
-                    why = bigTeamAr(m) + " · " + m.leagueName;
+                } else if (homeTeam(m) != null) {
+                    why = homeTeam(m) + " · " + m.leagueName;
                 } else if (cup) {
                     score += 400;
                     why = "دور إقصائي · " + m.leagueName;
+                } else if (big == 2) {
+                    why = "قمة · " + m.leagueName;
                 }
-                if (fav) score += 600;
-                score += compTier(m.leagueId);
+                if (favourite) score += 600;
                 if (score > bestScore || (score == bestScore && pick != null && m.kickoff < pick.kickoff)) {
                     bestScore = score;
                     pick = m;
@@ -751,6 +752,37 @@ void loadIfNeeded() {
             }
             if (whyOut != null && whyOut.length > 0) whyOut[0] = pickWhy;
             return pick;
+        }
+
+        /** Ahly, Zamalek or the national team: the sides this app's readers actually follow. */
+        String homeTeam(Models.MatchItem m) {
+            String h = m.home == null ? "" : m.home.toLowerCase(Locale.US);
+            String a = m.away == null ? "" : m.away.toLowerCase(Locale.US);
+            if (h.contains("al ahly") || a.contains("al ahly")) return "مباراة الأهلي";
+            if (h.contains("zamalek") || a.contains("zamalek")) return "مباراة الزمالك";
+            if (h.equals("egypt") || a.equals("egypt")) return "مباراة المنتخب";
+            return null;
+        }
+
+        int bigCount(Models.MatchItem m) {
+            int n = 0;
+            if (isBigTeam(m.home)) n++;
+            if (isBigTeam(m.away)) n++;
+            return n;
+        }
+
+        boolean isBigTeam(String name) {
+            String n = name == null ? "" : name.toLowerCase(Locale.US);
+            if (n.length() == 0) return false;
+            String[] big = {"al ahly", "zamalek", "egypt", "real madrid", "barcelona", "atletico",
+                    "liverpool", "manchester city", "manchester united", "arsenal", "chelsea",
+                    "tottenham", "bayern", "dortmund", "paris saint", "marseille", "juventus",
+                    "inter", "milan", "napoli", "roma", "lazio", "benfica", "porto", "ajax",
+                    "al hilal", "al nassr", "pyramids", "esperance", "wydad", "raja"};
+            for (int i = 0; i < big.length; i++) {
+                if (n.contains(big[i])) return true;
+            }
+            return false;
         }
 
         /** The list under the card never repeats the featured match. */
@@ -772,18 +804,6 @@ void loadIfNeeded() {
             prefetchLogos(rows);
         }
 
-        boolean isBigTeam(String name) {
-            String n = name == null ? "" : name.toLowerCase(Locale.US);
-            return n.contains("al ahly") || n.contains("zamalek") || n.equals("egypt") || n.contains("egypt");
-        }
-
-        String bigTeamAr(Models.MatchItem m) {
-            String h = m.home == null ? "" : m.home.toLowerCase(Locale.US);
-            String a = m.away == null ? "" : m.away.toLowerCase(Locale.US);
-            if (h.contains("al ahly") || a.contains("al ahly")) return "مباراة الأهلي";
-            if (h.contains("zamalek") || a.contains("zamalek")) return "مباراة الزمالك";
-            return "مباراة المنتخب";
-        }
 
         String derbyName(String home, String away) {
             String x = home == null ? "" : home.toLowerCase(Locale.US);
@@ -807,12 +827,6 @@ void loadIfNeeded() {
             return (a.contains(one) && b.contains(two)) || (a.contains(two) && b.contains(one));
         }
 
-        /** Egyptian and African football outranks the European leagues for this app's readers. */
-        int compTier(int id) {
-            if (id == 552 || id == 624 || id == 5595 || id == 588 || id == 7808) return 400;
-            if (id == 7 || id == 11 || id == 17 || id == 25 || id == 35) return 200;
-            return 0;
-        }
 
         void reload() {
             loaded = true;
