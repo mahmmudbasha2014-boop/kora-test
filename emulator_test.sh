@@ -42,6 +42,23 @@ W=${SIZE%x*}; H=${SIZE#*x}
 echo "SCREEN ${W}x${H}"
 TABY=$((H-30))
 CHIPY=$((H*18/100))
+# ---- halftime: scroll the list until a row shows the استراحة chip, then shoot it ----
+FIND_BREAK=0
+for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+  adb shell uiautomator dump /sdcard/ui_b.xml >/dev/null 2>&1
+  adb pull /sdcard/ui_b.xml /tmp/ui_b.xml >/dev/null 2>&1
+  if grep -q "استراحة" /tmp/ui_b.xml 2>/dev/null; then
+    adb exec-out screencap -p > shots/03f_halftime.png
+    echo "FIND_BREAK=1 at swipe $i"
+    FIND_BREAK=1
+    break
+  fi
+  adb shell input swipe $((W/2)) $((H*80/100)) $((W/2)) $((H*30/100)) 220
+  sleep 1
+done
+[ "$FIND_BREAK" = "0" ] && echo "FIND_BREAK=0 (no match in halftime during this run)"
+adb logcat -d -s Kora:V | grep -E "break=" | tail -12 || true
+
 # ---- speed proof on a throttled connection: cold start, reopen from cache, tab switch ----
 adb shell pm clear $PKG >/dev/null 2>&1 || true
 adb shell rm -f /sdcard/speed.mp4
