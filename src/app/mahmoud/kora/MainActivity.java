@@ -562,7 +562,7 @@ public class MainActivity extends Activity {
         final StatePanel panel;
         final TextView summary;
         final ListView list;
-        final TextView nextUp;
+        final NextMatchCard nextCard;
         final List<Models.MatchItem> current = new ArrayList<Models.MatchItem>();
         String lastSignature = "";
         final Runnable second = new Runnable() {
@@ -623,14 +623,8 @@ public class MainActivity extends Activity {
             summary.setVisibility(View.GONE);
             root.addView(summary);
 
-            nextUp = new TextView(MainActivity.this);
-            nextUp.setTextColor(getResources().getColor(R.color.gold));
-            nextUp.setTextSize(12);
-            nextUp.setTypeface(null, Typeface.BOLD);
-            nextUp.setPadding(Ui.dp(MainActivity.this, 18), Ui.dp(MainActivity.this, 4),
-                    Ui.dp(MainActivity.this, 18), Ui.dp(MainActivity.this, 6));
-            nextUp.setVisibility(View.GONE);
-            root.addView(nextUp);
+            nextCard = new NextMatchCard(MainActivity.this);
+            root.addView(nextCard.root);
 
             panel = new StatePanel(MainActivity.this, "تحديث", new View.OnClickListener() {
                 public void onClick(View v) {
@@ -708,25 +702,28 @@ void loadIfNeeded() {
         }
 
         /** Counts down to the next kickoff in the list that is on screen. */
+        /** Picks the match worth featuring: your team first, then the big competitions, then the soonest. */
         void paintNextUp() {
-            Models.MatchItem next = null;
+            Models.MatchItem pick = null;
+            int bestScore = -1;
             long now = System.currentTimeMillis();
             for (Models.MatchItem m : current) {
                 if (m.kickoff <= now || m.live || m.finished) continue;
-                if (next == null || m.kickoff < next.kickoff) next = m;
+                int score = 0;
+                if (Store.isFavourite(MainActivity.this, m.home) || Store.isFavourite(MainActivity.this, m.away)) {
+                    score += 1000;
+                }
+                if (isBigComp(m.leagueId)) score += 100;
+                if (score > bestScore || (score == bestScore && pick != null && m.kickoff < pick.kickoff)) {
+                    bestScore = score;
+                    pick = m;
+                }
             }
-            if (next == null) {
-                nextUp.setVisibility(View.GONE);
-                return;
-            }
-            long left = next.kickoff - now;
-            long h = left / 3600000L;
-            long mn = (left / 60000L) % 60;
-            long s = (left / 1000L) % 60;
-            String pad = (mn < 10 ? "0" : "") + mn + ":" + (s < 10 ? "0" : "") + s;
-            String when = h > 0 ? (h + ":" + pad) : pad;
-            nextUp.setText("المباراة الجاية: " + next.homeAr + " × " + next.awayAr + " — بعد " + when);
-            nextUp.setVisibility(View.VISIBLE);
+            nextCard.bind(pick);
+        }
+
+        boolean isBigComp(int id) {
+            return id == 624 || id == 552 || id == 7 || id == 11 || id == 17 || id == 25 || id == 35;
         }
 
         void reload() {

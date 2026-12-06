@@ -78,6 +78,8 @@ sleep 3
 adb shell input tap $((W/2)) $TABY
 sleep 10
 adb exec-out screencap -p > shots/03_matches.png
+sleep 3
+adb exec-out screencap -p > shots/03e_next_card_tick.png
 # one small scroll: the late Premier League kickoffs
 adb shell input swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*45/100)) 250
 sleep 3
