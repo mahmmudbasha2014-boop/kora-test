@@ -157,6 +157,10 @@ public class NextMatchCard {
 
     /** Fills the card, and only reloads the crests when the match itself changes. */
     public void bind(Models.MatchItem m) {
+        bind(m, m == null ? null : m.leagueName);
+    }
+
+    public void bind(Models.MatchItem m, String why) {
         pendingKickoff = m == null ? 0 : m.kickoff;
         if (m == null) {
             root.setVisibility(View.GONE);
@@ -165,7 +169,7 @@ public class NextMatchCard {
         root.setVisibility(View.VISIBLE);
         if (m.gameId != shownGame) {
             shownGame = m.gameId;
-            league.setText(m.leagueName);
+            league.setText(why == null || why.length() == 0 ? m.leagueName : why);
             homeName.setText(m.homeAr);
             awayName.setText(m.awayAr);
             homeLetter.setText(m.homeAr.length() > 0 ? m.homeAr.substring(0, 1) : "");

@@ -22,6 +22,7 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -702,24 +703,75 @@ void loadIfNeeded() {
         }
 
         /** Counts down to the next kickoff in the list that is on screen. */
-        /** Picks the match worth featuring: your team first, then the big competitions, then the soonest. */
+        /** Importance first (derby, big team, cup tie, big league), then the soonest kickoff. */
         void paintNextUp() {
             Models.MatchItem pick = null;
+            String pickWhy = null;
             int bestScore = -1;
             long now = System.currentTimeMillis();
             for (Models.MatchItem m : current) {
                 if (m.kickoff <= now || m.live || m.finished) continue;
                 int score = 0;
-                if (Store.isFavourite(MainActivity.this, m.home) || Store.isFavourite(MainActivity.this, m.away)) {
-                    score += 1000;
+                String why = m.leagueName;
+                String derby = derbyName(m.home, m.away);
+                boolean bigTeam = isBigTeam(m.home) || isBigTeam(m.away);
+                boolean fav = Store.isFavourite(MainActivity.this, m.home)
+                        || Store.isFavourite(MainActivity.this, m.away);
+                boolean cup = m.leagueName.contains("كأس") || m.leagueName.contains("كوبا");
+                if (derby != null) {
+                    score += 800;
+                    why = derby + " · " + m.leagueName;
+                } else if (bigTeam) {
+                    score += 700;
+                    why = bigTeamAr(m) + " · " + m.leagueName;
+                } else if (cup) {
+                    score += 400;
+                    why = "دور إقصائي · " + m.leagueName;
                 }
-                if (isBigComp(m.leagueId)) score += 100;
+                if (fav) score += 600;
+                if (isBigComp(m.leagueId)) score += 300;
                 if (score > bestScore || (score == bestScore && pick != null && m.kickoff < pick.kickoff)) {
                     bestScore = score;
                     pick = m;
+                    pickWhy = why;
                 }
             }
-            nextCard.bind(pick);
+            nextCard.bind(pick, pickWhy);
+        }
+
+        boolean isBigTeam(String name) {
+            String n = name == null ? "" : name.toLowerCase(Locale.US);
+            return n.contains("al ahly") || n.contains("zamalek") || n.equals("egypt") || n.contains("egypt");
+        }
+
+        String bigTeamAr(Models.MatchItem m) {
+            String h = m.home == null ? "" : m.home.toLowerCase(Locale.US);
+            String a = m.away == null ? "" : m.away.toLowerCase(Locale.US);
+            if (h.contains("al ahly") || a.contains("al ahly")) return "مباراة الأهلي";
+            if (h.contains("zamalek") || a.contains("zamalek")) return "مباراة الزمالك";
+            return "مباراة المنتخب";
+        }
+
+        String derbyName(String home, String away) {
+            String x = home == null ? "" : home.toLowerCase(Locale.US);
+            String y = away == null ? "" : away.toLowerCase(Locale.US);
+            if (both(x, y, "al ahly", "zamalek")) return "ديربي القاهرة";
+            if (both(x, y, "real madrid", "barcelona")) return "الكلاسيكو";
+            if (both(x, y, "manchester united", "manchester city")) return "ديربي مانشستر";
+            if (both(x, y, "liverpool", "manchester united")) return "قمة إنجلترا";
+            if (both(x, y, "inter", "milan")) return "ديربي ميلانو";
+            if (both(x, y, "roma", "lazio")) return "ديربي روما";
+            if (both(x, y, "juventus", "inter")) return "ديربي إيطاليا";
+            if (both(x, y, "arsenal", "tottenham")) return "ديربي شمال لندن";
+            if (both(x, y, "bayern", "dortmund")) return "الكلاسيكو الألماني";
+            if (both(x, y, "paris saint", "marseille")) return "الكلاسيكو الفرنسي";
+            if (both(x, y, "al hilal", "al nassr")) return "ديربي الرياض";
+            if (both(x, y, "fenerbah", "galatasaray")) return "ديربي إسطنبول";
+            return null;
+        }
+
+        boolean both(String a, String b, String one, String two) {
+            return (a.contains(one) && b.contains(two)) || (a.contains(two) && b.contains(one));
         }
 
         boolean isBigComp(int id) {
