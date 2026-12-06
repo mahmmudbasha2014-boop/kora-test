@@ -54,6 +54,15 @@ public class MainActivity extends Activity {
         setContentView(R.layout.activity_main);
         ImgLoader.init(this);
         NewsRepo.init(this);
+        // The build number on screen, so nobody has to guess which APK is installed.
+        TextView subtitle = (TextView) findViewById(R.id.subtitle);
+        if (subtitle != null) {
+            try {
+                String vn = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+                subtitle.setText(subtitle.getText() + " \u00b7 v" + vn);
+            } catch (Exception ignored) {
+            }
+        }
         content = (FrameLayout) findViewById(R.id.content);
         favChip = (TextView) findViewById(R.id.favChip);
         android.widget.TextView appTitle = (android.widget.TextView) findViewById(R.id.title);

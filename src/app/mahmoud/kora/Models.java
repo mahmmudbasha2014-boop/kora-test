@@ -38,6 +38,8 @@ public class Models {
         public boolean timeUnconfirmed = false;
         public boolean live = false;
         public boolean finished = false;
+        /** True while the source says the match is between the halves. */
+        public boolean breakTime = false;
         public String channel = "";
         public String stadium = "";
         public String referee = "";

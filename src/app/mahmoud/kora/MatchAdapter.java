@@ -186,7 +186,13 @@ public class MatchAdapter extends BaseAdapter {
         TextView st = new TextView(c);
         st.setTextSize(10);
         st.setGravity(Gravity.CENTER);
-        if (m.live) {
+        if (m.live && m.breakTime) {
+            st.setText("استراحة");
+            st.setTextColor(0xFF2A1340);
+            st.setTypeface(null, Typeface.BOLD);
+            st.setBackgroundResource(R.drawable.bg_break);
+            st.setPadding(Ui.dp(c, 8), Ui.dp(c, 2), Ui.dp(c, 8), Ui.dp(c, 3));
+        } else if (m.live) {
             String min = m.elapsed > 0 ? " " + m.elapsed + "'" : "";
             st.setText("جارية الآن" + min);
             st.setTextColor(0xFFFFFFFF);

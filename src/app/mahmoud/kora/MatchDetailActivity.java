@@ -233,7 +233,14 @@ public class MatchDetailActivity extends Activity {
         TextView chip = new TextView(this);
         chip.setTextSize(10.5f);
         chip.setGravity(Gravity.CENTER);
-        if (live) {
+        boolean brk = live && d != null && d.breakTime;
+        if (brk) {
+            chip.setText("استراحة");
+            chip.setTextColor(0xFF2A1340);
+            chip.setTypeface(null, Typeface.BOLD);
+            chip.setBackgroundResource(R.drawable.bg_break);
+            chip.setPadding(dp(8), dp(2), dp(8), dp(3));
+        } else if (live) {
             String m = minute.length() > 0 ? minute : (d != null && d.events.size() > 0 ? "" : "");
             chip.setText(m.length() > 0 ? "مباشر " + m : "مباشر");
             chip.setTextColor(0xFFFFFFFF);
@@ -261,7 +268,7 @@ public class MatchDetailActivity extends Activity {
         if (kickoff > 0) {
             TextView when = new TextView(this);
             when.setText(Ui.weekdayAr(kickoff) + " " + Ui.dayMonth(kickoff) + " · " + Ui.timeAr(kickoff)
-                    + (live && status.length() > 0 ? " · " + status : ""));
+                    + (brk ? " · استراحة بين الشوطين" : (live && status.length() > 0 ? " · " + status : "")));
             when.setTextSize(11);
             when.setGravity(Gravity.CENTER);
             when.setTextColor(getResources().getColor(R.color.textDim));
@@ -373,7 +380,11 @@ public class MatchDetailActivity extends Activity {
                     + " · " + Ui.timeAr(kickoff)));
         }
         String state = status.length() > 0 ? status : "";
-        if (group == 3 && minute.length() > 0) state = state + " · " + minute;
+        if (d != null && d.breakTime) {
+            state = "استراحة بين الشوطين";
+        } else if (group == 3 && minute.length() > 0) {
+            state = state + " · " + minute;
+        }
         if (state.length() > 0) card.addView(infoRow("الحالة", state));
         return card;
     }

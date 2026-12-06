@@ -126,6 +126,15 @@ public class MatchRepo {
         return out;
     }
 
+    /** The source's halftime wording, in the languages the feed speaks. */
+    public static boolean isBreakText(String s) {
+        if (s == null) return false;
+        String t = s.trim();
+        return t.equals("\u0634\u0648\u0637") || t.equals("\u0627\u0633\u062a\u0631\u0627\u062d\u0629")
+                || t.equalsIgnoreCase("Half Time") || t.equalsIgnoreCase("Half-Time")
+                || t.equalsIgnoreCase("HT") || t.equalsIgnoreCase("Break");
+    }
+
     private static Models.MatchItem parse(JSONObject g, int lid, String nameAr) {
         JSONObject h = g.optJSONObject("homeCompetitor");
         JSONObject a = g.optJSONObject("awayCompetitor");
@@ -151,8 +160,17 @@ public class MatchRepo {
         m.timeUnconfirmed = unconfirmed(m.kickoff);
         int sg = g.optInt("statusGroup", 2);
         m.statusLong = g.optString("statusText");
+        m.status = m.statusLong;
         m.live = sg == 3;
         m.finished = sg == 4 || sg == 5;
+        // Halftime comes from the feed, not from a 45' guess: the feed stops the clock
+        // (gameTimeAndStatusDisplayType 1) and calls the state «شوط» (statusId 7).
+        m.breakTime = m.live && (g.optInt("gameTimeAndStatusDisplayType", 0) == 1 || isBreakText(m.statusLong));
+        if (m.live) {
+            android.util.Log.i("Kora", "live " + m.home + " x " + m.away
+                    + " status=[" + m.statusLong + "] displayType=" + g.optInt("gameTimeAndStatusDisplayType", 0)
+                    + " break=" + m.breakTime);
+        }
         double gt = g.optDouble("gameTime", -1);
         m.elapsed = gt >= 0 ? (int) gt : -1;
         return m;

@@ -36,6 +36,7 @@ public class GameRepo {
         public String status = "";
         public int group = 2;
         public String minute = "";
+        public boolean breakTime = false;
         public long kickoff = 0;
         public String venue = "";
         public String referee = "";
@@ -95,6 +96,9 @@ public class GameRepo {
         d.group = g.optInt("statusGroup", 2);
         d.status = g.optString("statusText");
         d.minute = g.optString("gameTimeDisplay");
+        d.breakTime = d.group == 3 && (g.optInt("statusId", 0) == 7
+                || g.optInt("gameTimeAndStatusDisplayType", 0) == 1
+                || MatchRepo.isBreakText(d.status));
         d.kickoff = MatchRepo.iso(g.optString("startTime"));
         d.channel = Channels.one(d.home, d.away);
 
