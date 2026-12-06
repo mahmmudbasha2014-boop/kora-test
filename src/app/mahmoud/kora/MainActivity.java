@@ -729,7 +729,7 @@ void loadIfNeeded() {
                     why = "دور إقصائي · " + m.leagueName;
                 }
                 if (fav) score += 600;
-                if (isBigComp(m.leagueId)) score += 300;
+                score += compTier(m.leagueId);
                 if (score > bestScore || (score == bestScore && pick != null && m.kickoff < pick.kickoff)) {
                     bestScore = score;
                     pick = m;
@@ -774,8 +774,11 @@ void loadIfNeeded() {
             return (a.contains(one) && b.contains(two)) || (a.contains(two) && b.contains(one));
         }
 
-        boolean isBigComp(int id) {
-            return id == 624 || id == 552 || id == 7 || id == 11 || id == 17 || id == 25 || id == 35;
+        /** Egyptian and African football outranks the European leagues for this app's readers. */
+        int compTier(int id) {
+            if (id == 552 || id == 624 || id == 5595 || id == 588 || id == 7808) return 400;
+            if (id == 7 || id == 11 || id == 17 || id == 25 || id == 35) return 200;
+            return 0;
         }
 
         void reload() {
