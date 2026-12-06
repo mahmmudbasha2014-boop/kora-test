@@ -566,6 +566,7 @@ public class MainActivity extends Activity {
         final NextMatchCard nextCard;
         final List<Models.MatchItem> current = new ArrayList<Models.MatchItem>();
         String lastSignature = "";
+        long featuredId = -1;
         final Runnable second = new Runnable() {
             public void run() {
                 paintNextUp();
@@ -703,13 +704,25 @@ void loadIfNeeded() {
         }
 
         /** Counts down to the next kickoff in the list that is on screen. */
-        /** Importance first (derby, big team, cup tie, big league), then the soonest kickoff. */
+        /** Re-binds the featured card every second; if the pick changes, the list follows. */
         void paintNextUp() {
+            String[] why = new String[1];
+            Models.MatchItem pick = featuredOf(current, why);
+            long id = pick == null ? -1 : pick.gameId;
+            if (id != featuredId) {
+                featuredId = id;
+                rebuildList();
+            }
+            nextCard.bind(pick, why[0]);
+        }
+
+        /** Importance first (derby, big team, cup tie, big league), then the soonest kickoff. */
+        Models.MatchItem featuredOf(List<Models.MatchItem> src, String[] whyOut) {
             Models.MatchItem pick = null;
             String pickWhy = null;
             int bestScore = -1;
             long now = System.currentTimeMillis();
-            for (Models.MatchItem m : current) {
+            for (Models.MatchItem m : src) {
                 if (m.kickoff <= now || m.live || m.finished) continue;
                 int score = 0;
                 String why = m.leagueName;
@@ -736,7 +749,27 @@ void loadIfNeeded() {
                     pickWhy = why;
                 }
             }
-            nextCard.bind(pick, pickWhy);
+            if (whyOut != null && whyOut.length > 0) whyOut[0] = pickWhy;
+            return pick;
+        }
+
+        /** The list under the card never repeats the featured match. */
+        List<Models.MatchItem> withoutFeatured(List<Models.MatchItem> src) {
+            List<Models.MatchItem> out = new ArrayList<Models.MatchItem>();
+            for (Models.MatchItem m : src) {
+                if (m.gameId != featuredId) out.add(m);
+            }
+            return out;
+        }
+
+        void rebuildList() {
+            List<Models.MatchItem> rows = withoutFeatured(current);
+            String sig = signature(rows);
+            if (list.getAdapter() == null || !sig.equals(lastSignature)) {
+                lastSignature = sig;
+                list.setAdapter(new MatchAdapter(MainActivity.this, rows, true));
+            }
+            prefetchLogos(rows);
         }
 
         boolean isBigTeam(String name) {
@@ -801,17 +834,15 @@ void loadIfNeeded() {
                                     panel.hide();
                                     summary.setText(items.size() + " مباراة " + label + " · بتوقيت القاهرة");
                                     summary.setVisibility(View.VISIBLE);
-                                    String sig = signature(items);
                                     current.clear();
                                     current.addAll(items);
-                                    paintNextUp();
+                                    String[] why = new String[1];
+                                    Models.MatchItem pick = featuredOf(items, why);
+                                    featuredId = pick == null ? -1 : pick.gameId;
+                                    nextCard.bind(pick, why[0]);
                                     // only rebuild the list when the data really changed:
                                     // a timer refresh must not make the crests flash again
-                                    if (list.getAdapter() == null || !sig.equals(lastSignature)) {
-                                        lastSignature = sig;
-                                        list.setAdapter(new MatchAdapter(MainActivity.this, items, true));
-                                    }
-                                    prefetchLogos(items);
+                                    rebuildList();
                                 }
                             }
                         });
