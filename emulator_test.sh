@@ -43,12 +43,16 @@ echo "SCREEN ${W}x${H}"
 TABY=$((H-30))
 CHIPY=$((H*18/100))
 # ---- halftime: scroll the list until a row shows the استراحة chip, then shoot it ----
+# ---- halftime: open the matches tab and scroll until a row shows the استراحة chip ----
+tap_ui @tab1 || adb shell input tap $((W/2)) $TABY
+sleep 12
 FIND_BREAK=0
-for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
+for i in $(seq 1 16); do
   adb shell uiautomator dump /sdcard/ui_b.xml >/dev/null 2>&1
   adb pull /sdcard/ui_b.xml /tmp/ui_b.xml >/dev/null 2>&1
   if grep -q "استراحة" /tmp/ui_b.xml 2>/dev/null; then
     adb exec-out screencap -p > shots/03f_halftime.png
+    cp /tmp/ui_b.xml shots/ui_halftime.xml 2>/dev/null || true
     echo "FIND_BREAK=1 at swipe $i"
     FIND_BREAK=1
     break
@@ -56,8 +60,13 @@ for i in 1 2 3 4 5 6 7 8 9 10 11 12; do
   adb shell input swipe $((W/2)) $((H*80/100)) $((W/2)) $((H*30/100)) 220
   sleep 1
 done
-[ "$FIND_BREAK" = "0" ] && echo "FIND_BREAK=0 (no match in halftime during this run)"
-adb logcat -d -s Kora:V | grep -E "break=" | tail -12 || true
+if [ "$FIND_BREAK" = "0" ]; then
+  adb exec-out screencap -p > shots/03g_no_halftime.png
+  echo "FIND_BREAK=0 (no match in halftime during this run)"
+fi
+adb logcat -d -s Kora:V | grep -E "break=" | tail -14 || true
+# back to the top and to the news tab for the rest of the run
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 
 # ---- speed proof on a throttled connection: cold start, reopen from cache, tab switch ----
 adb shell pm clear $PKG >/dev/null 2>&1 || true
