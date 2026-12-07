@@ -178,6 +178,27 @@ public class NewsRepo {
         return out;
     }
 
+    /**
+     * The publisher reuses archive photos: an image uploaded long before the story is not the
+     * story's own photo, so the row shows the source letter tile instead of another player.
+     */
+    private static boolean imageBelongsToStory(String url, long storyTime) {
+        if (url == null || url.length() < 5) return false;
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("/uploads/(\\d{4})/(\\d{2})/").matcher(url);
+        if (!m.find()) return true;
+        try {
+            java.util.Calendar c = java.util.Calendar.getInstance(Ui.CAIRO);
+            c.clear();
+            c.set(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)) - 1, 1);
+            long uploaded = c.getTimeInMillis();
+            long story = storyTime > 0 ? storyTime : System.currentTimeMillis();
+            return (story - uploaded) <= 60L * 24L * 3600L * 1000L;
+        } catch (Exception e) {
+            return true;
+        }
+    }
+
     private static List<Models.NewsItem> parse365(String json, boolean world) {
         List<Models.NewsItem> out = new ArrayList<Models.NewsItem>();
         try {
@@ -193,7 +214,8 @@ public class NewsRepo {
                 Models.NewsItem it = new Models.NewsItem();
                 it.title = title;
                 it.link = url;
-                it.image = o.optString("image", "");
+                String img365 = o.optString("image", "");
+                it.image = imageBelongsToStory(img365, it.time) ? img365 : "";
                 it.source = "365Scores";
                 it.local = !world;
                 it.time = isoTime(o.optString("publishDate", ""));
