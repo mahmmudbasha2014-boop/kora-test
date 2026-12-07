@@ -357,6 +357,8 @@ public class MainActivity extends Activity {
 
             final HorizontalScrollView hs = new HorizontalScrollView(MainActivity.this);
             hs.setHorizontalScrollBarEnabled(false);
+            hs.setHorizontalFadingEdgeEnabled(true);
+            hs.setFadingEdgeLength(Ui.dp(MainActivity.this, 26));
             hs.setClipToPadding(false);
             hs.setPadding(Ui.dp(MainActivity.this, 6), 0, Ui.dp(MainActivity.this, 6), 0);
             LinearLayout bar = chipRow();
@@ -623,6 +625,8 @@ public class MainActivity extends Activity {
             root.setOrientation(LinearLayout.VERTICAL);
             final HorizontalScrollView hs = new HorizontalScrollView(MainActivity.this);
             hs.setHorizontalScrollBarEnabled(false);
+            hs.setHorizontalFadingEdgeEnabled(true);
+            hs.setFadingEdgeLength(Ui.dp(MainActivity.this, 26));
             hs.setClipToPadding(false);
             hs.setPadding(Ui.dp(MainActivity.this, 6), 0, Ui.dp(MainActivity.this, 6), 0);
             LinearLayout bar = chipRow();
@@ -937,6 +941,8 @@ void loadIfNeeded() {
             root.setOrientation(LinearLayout.VERTICAL);
             HorizontalScrollView hs = new HorizontalScrollView(MainActivity.this);
             hs.setHorizontalScrollBarEnabled(false);
+            hs.setHorizontalFadingEdgeEnabled(true);
+            hs.setFadingEdgeLength(Ui.dp(MainActivity.this, 26));
             LinearLayout bar = chipRow();
             for (int i = 0; i < Teams.LEAGUE_IDS.length; i++) {
                 final int id = Teams.LEAGUE_IDS[i];

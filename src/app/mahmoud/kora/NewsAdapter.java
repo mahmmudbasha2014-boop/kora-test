@@ -68,6 +68,8 @@ public class NewsAdapter extends BaseAdapter {
         h.letter.setText(letter);
         boolean hasImage = it.image != null && it.image.length() > 4;
         if (hasImage) {
+            // clear first: a recycled row must never show the previous story's photo
+            h.img.setImageDrawable(null);
             h.img.setVisibility(View.VISIBLE);
             ImgLoader.load(h.img, it.image, pos, Ui.dp(c, 104) * 3);
         } else {

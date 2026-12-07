@@ -61,7 +61,7 @@ public class ImgLoader {
         if (url == null || url.length() == 0) return;
         final String real = ImageUrl.thumb(url, reqW);
         final String key = reqW > 0 ? real + "#" + reqW : real;
-        view.setTag(tag);
+        view.setTag(key);
         Bitmap cached = mem.get(key);
         if (cached != null) {
             view.setImageBitmap(cached);
@@ -75,7 +75,7 @@ public class ImgLoader {
                 main.post(new Runnable() {
                     public void run() {
                         Object t = view.getTag();
-                        if (t instanceof Integer && ((Integer) t).intValue() == tag) {
+                        if (key.equals(t)) {
                             view.setImageBitmap(bmp);
                         }
                     }
