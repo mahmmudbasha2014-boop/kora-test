@@ -277,6 +277,33 @@ public class MainActivity extends Activity {
     }
 
     /** Scrolls the row only as far as needed so the chip is fully visible, RTL included. */
+
+    /** Hides any chip that is only partly visible at a row edge, so no cut-off button shows at rest. */
+    private void hideClippedChips(final HorizontalScrollView hs, final LinearLayout bar) {
+        final Runnable apply = new Runnable() {
+            public void run() {
+                android.graphics.Rect hb = new android.graphics.Rect();
+                if (!hs.getGlobalVisibleRect(hb) || hb.width() == 0) return;
+                for (int i = 0; i < bar.getChildCount(); i++) {
+                    View c = bar.getChildAt(i);
+                    android.graphics.Rect cb = new android.graphics.Rect();
+                    boolean seen = c.getGlobalVisibleRect(cb);
+                    boolean whole = seen && cb.width() >= c.getWidth() - 2;
+                    c.setAlpha(whole ? 1f : 0f);
+                }
+            }
+        };
+        hs.setOnScrollChangeListener(new View.OnScrollChangeListener() {
+            public void onScrollChange(View v, int x, int y, int oldX, int oldY) {
+                hs.removeCallbacks(apply);
+                hs.postDelayed(apply, 140);
+            }
+        });
+        hs.post(apply);
+        hs.postDelayed(apply, 300);
+        hs.postDelayed(apply, 900);
+    }
+
     private void ensureChipVisible(final HorizontalScrollView hs, final View chip) {
         if (hs == null || chip == null) return;
         hs.post(new Runnable() {
@@ -372,6 +399,7 @@ public class MainActivity extends Activity {
             bar.addView(chipFav);
             hs.addView(bar);
             root.addView(hs);
+            hideClippedChips(hs, bar);
 
             slider = new HeroSlider(MainActivity.this);
             root.addView(slider.root);
@@ -659,6 +687,7 @@ public class MainActivity extends Activity {
             }
             hs.addView(bar);
             root.addView(hs);
+            hideClippedChips(hs, bar);
             hs.post(new Runnable() {
                 public void run() {
                     for (int i = 0; i < DAYS.length; i++) {
@@ -959,6 +988,7 @@ void loadIfNeeded() {
             }
             hs.addView(bar);
             root.addView(hs);
+            hideClippedChips(hs, bar);
 
             panel = new StatePanel(MainActivity.this, "تحديث", new View.OnClickListener() {
                 public void onClick(View v) {
