@@ -31,7 +31,7 @@ PYEOF
   echo "MISS $1"; return 1
 }
 adb shell settings put global window_animation_scale 0 || true
-adb install -r build/kora-ci.apk || exit 1
+echo "INSTALLING ${APK:-build/kora-ci.apk}"; sha256sum "${APK:-build/kora-ci.apk}"; adb install -r "${APK:-build/kora-ci.apk}" || exit 1
 adb logcat -c || true
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1
 sleep 2
