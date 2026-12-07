@@ -14,6 +14,15 @@ public class Ui {
 
     public static final TimeZone CAIRO = TimeZone.getTimeZone("Africa/Cairo");
 
+    /** Arabic counted noun: 1 -> one, 2 -> dual, 3-10 -> plural, 11+ -> singular. */
+    public static String count(int n, String one, String two, String few, String many) {
+        if (n == 1) return one;
+        if (n == 2) return two;
+        int mod = n % 100;
+        if (mod >= 3 && mod <= 10) return n + " " + few;
+        return n + " " + many;
+    }
+
     public static int dp(Context c, float v) {
         return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, c.getResources().getDisplayMetrics());
     }

@@ -157,7 +157,7 @@ public class FixturesActivity extends Activity {
                                 panel.message("مفيش مباريات متجدولة في " + nameAr + " دلوقتي.", true);
                             } else {
                                 panel.hide();
-                                summary.setText(items.size() + " مباراة في " + nameAr
+                                summary.setText(Ui.count(items.size(), "مباراة واحدة", "مباراتين", "مباريات", "مباراة") + " في " + nameAr
                                         + " · بالجولات وبتوقيت القاهرة");
                                 list.setAdapter(new MatchAdapter(FixturesActivity.this, items, false));
                             }

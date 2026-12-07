@@ -276,6 +276,22 @@ public class MainActivity extends Activity {
         return bar;
     }
 
+    /** Keeps the tapped chip fully visible inside its scroller, RTL included. */
+    private void centerChip(final HorizontalScrollView hs, final View chip) {
+        if (hs == null || chip == null) return;
+        hs.post(new Runnable() {
+            public void run() {
+                View content = hs.getChildAt(0);
+                if (content == null) return;
+                int target = chip.getLeft() - (hs.getWidth() - chip.getWidth()) / 2;
+                int max = Math.max(0, content.getWidth() - hs.getWidth());
+                if (target < 0) target = 0;
+                if (target > max) target = max;
+                hs.smoothScrollTo(target, 0);
+            }
+        });
+    }
+
     private TextView makeChip(String label) {
         TextView t = Ui.chip(this, label);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -462,7 +478,7 @@ public class MainActivity extends Activity {
                     + " at " + (System.currentTimeMillis() - T0) + "ms");
             slider.setItems(filtered, articleClick, 6);
             sectionLabel.setText("آخر الأخبار");
-            feedCount.setText(filtered.size() + " خبر");
+            feedCount.setText(Ui.count(filtered.size(), "خبر واحد", "خبرين", "أخبار", "خبر"));
             sectionRow.setVisibility(View.VISIBLE);
             String sig = signature(filtered);
             if (!sig.equals(lastSig) || list.getAdapter() == null) {
@@ -520,7 +536,7 @@ public class MainActivity extends Activity {
                                     }
                                     panel.hide();
                                     sectionLabel.setText("أحدث الانتقالات");
-                                    feedCount.setText(tr.size() + " انتقال");
+                                    feedCount.setText(Ui.count(tr.size(), "انتقال واحد", "انتقالين", "انتقالات", "انتقال"));
                                     sectionRow.setVisibility(View.VISIBLE);
                                     list.setAdapter(new TransfersAdapter(MainActivity.this, tr));
                                     list.setVisibility(View.VISIBLE);
@@ -596,9 +612,13 @@ public class MainActivity extends Activity {
 
         MatchesPage() {
             root.setOrientation(LinearLayout.VERTICAL);
-            HorizontalScrollView hs = new HorizontalScrollView(MainActivity.this);
+            final HorizontalScrollView hs = new HorizontalScrollView(MainActivity.this);
             hs.setHorizontalScrollBarEnabled(false);
+            hs.setClipToPadding(false);
+            hs.setPadding(Ui.dp(MainActivity.this, 6), 0, Ui.dp(MainActivity.this, 6), 0);
             LinearLayout bar = chipRow();
+            bar.setPadding(Ui.dp(MainActivity.this, 14), Ui.dp(MainActivity.this, 8),
+                    Ui.dp(MainActivity.this, 14), Ui.dp(MainActivity.this, 4));
             TextView allComps = makeChip("جدول البطولات");
             allComps.setOnClickListener(new View.OnClickListener() {
                 public void onClick(View v) {
@@ -618,6 +638,7 @@ public class MainActivity extends Activity {
                         day = off;
                         paint();
                         reload();
+                        centerChip(hs, v);
                     }
                 });
                 dayChips[i] = ch;
@@ -625,6 +646,16 @@ public class MainActivity extends Activity {
             }
             hs.addView(bar);
             root.addView(hs);
+            hs.post(new Runnable() {
+                public void run() {
+                    for (int i = 0; i < DAYS.length; i++) {
+                        if (DAYS[i] == day && dayChips[i] != null) {
+                            centerChip(hs, dayChips[i]);
+                            break;
+                        }
+                    }
+                }
+            });
 
             summary = new TextView(MainActivity.this);
             summary.setTextColor(getResources().getColor(R.color.textDim));
@@ -855,7 +886,7 @@ void loadIfNeeded() {
                                     panel.message("مفيش مباريات " + label + " في الدوريات اللي بنغطيها.", true);
                                 } else {
                                     panel.hide();
-                                    summary.setText(items.size() + " مباراة " + label + " · بتوقيت القاهرة");
+                                    summary.setText(Ui.count(items.size(), "مباراة واحدة", "مباراتين", "مباريات", "مباراة") + " " + label + " · بتوقيت القاهرة");
                                     summary.setVisibility(View.VISIBLE);
                                     current.clear();
                                     current.addAll(items);
