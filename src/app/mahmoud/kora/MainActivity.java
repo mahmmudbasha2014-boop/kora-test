@@ -271,7 +271,7 @@ public class MainActivity extends Activity {
     private LinearLayout chipRow() {
         LinearLayout bar = new LinearLayout(this);
         bar.setOrientation(LinearLayout.HORIZONTAL);
-        bar.setPadding(Ui.dp(this, 10), Ui.dp(this, 8), Ui.dp(this, 10), Ui.dp(this, 4));
+        bar.setPadding(Ui.dp(this, 14), Ui.dp(this, 8), Ui.dp(this, 14), Ui.dp(this, 4));
         bar.setGravity(Gravity.CENTER_VERTICAL);
         return bar;
     }
@@ -348,9 +348,10 @@ public class MainActivity extends Activity {
         NewsPage() {
             root.setOrientation(LinearLayout.VERTICAL);
 
-            HorizontalScrollView hs = new HorizontalScrollView(MainActivity.this);
+            final HorizontalScrollView hs = new HorizontalScrollView(MainActivity.this);
             hs.setHorizontalScrollBarEnabled(false);
             hs.setClipToPadding(false);
+            hs.setPadding(Ui.dp(MainActivity.this, 6), 0, Ui.dp(MainActivity.this, 6), 0);
             LinearLayout bar = chipRow();
             chipLocal = makeChip("محلي");
             chipWorld = makeChip("عالمي");
@@ -415,6 +416,7 @@ public class MainActivity extends Activity {
                     paint();
                     lastSig = "";
                     loadIfNeeded();
+                    centerChip(hs, v);
                 }
             };
             chipLocal.setOnClickListener(chipClick);
