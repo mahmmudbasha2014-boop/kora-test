@@ -276,18 +276,25 @@ public class MainActivity extends Activity {
         return bar;
     }
 
-    /** Keeps the tapped chip fully visible inside its scroller, RTL included. */
-    private void centerChip(final HorizontalScrollView hs, final View chip) {
+    /** Scrolls the row only as far as needed so the chip is fully visible, RTL included. */
+    private void ensureChipVisible(final HorizontalScrollView hs, final View chip) {
         if (hs == null || chip == null) return;
         hs.post(new Runnable() {
             public void run() {
                 View content = hs.getChildAt(0);
                 if (content == null) return;
-                int target = chip.getLeft() - (hs.getWidth() - chip.getWidth()) / 2;
-                int max = Math.max(0, content.getWidth() - hs.getWidth());
+                int margin = Ui.dp(MainActivity.this, 10);
+                int scroll = hs.getScrollX();
+                int width = hs.getWidth();
+                int left = chip.getLeft();
+                int right = chip.getRight();
+                int target = scroll;
+                if (left - margin < scroll) target = left - margin;
+                else if (right + margin > scroll + width) target = right + margin - width;
+                int max = Math.max(0, content.getWidth() - width);
                 if (target < 0) target = 0;
                 if (target > max) target = max;
-                hs.smoothScrollTo(target, 0);
+                if (target != scroll) hs.smoothScrollTo(target, 0);
             }
         });
     }
@@ -416,7 +423,7 @@ public class MainActivity extends Activity {
                     paint();
                     lastSig = "";
                     loadIfNeeded();
-                    centerChip(hs, v);
+                    ensureChipVisible(hs, v);
                 }
             };
             chipLocal.setOnClickListener(chipClick);
@@ -640,7 +647,7 @@ public class MainActivity extends Activity {
                         day = off;
                         paint();
                         reload();
-                        centerChip(hs, v);
+                        ensureChipVisible(hs, v);
                     }
                 });
                 dayChips[i] = ch;
@@ -652,7 +659,7 @@ public class MainActivity extends Activity {
                 public void run() {
                     for (int i = 0; i < DAYS.length; i++) {
                         if (DAYS[i] == day && dayChips[i] != null) {
-                            centerChip(hs, dayChips[i]);
+                            ensureChipVisible(hs, dayChips[i]);
                             break;
                         }
                     }
