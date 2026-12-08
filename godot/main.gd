@@ -19,6 +19,7 @@ var cam: Camera3D = null
 var hud: Control = null
 
 var amb: AudioStreamPlayer = null
+var voice: AudioStreamPlayer = null
 var pool: Array = []
 var pool_i := 0
 
@@ -312,13 +313,26 @@ func _build_audio() -> void:
 		crowd.loop_begin = 0
 		crowd.loop_end = 0
 		amb.stream = crowd
-		amb.volume_db = -16.0
+		amb.volume_db = -26.0
 		add_child(amb)
 		amb.play()
+	voice = AudioStreamPlayer.new()
+	voice.volume_db = 1.0
+	add_child(voice)
 	for i in range(4):
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		pool.append(p)
+
+
+func _say_voice(name: String) -> void:
+	if voice == null:
+		return
+	var path := "res://sfx/%s.wav" % name
+	if not ResourceLoader.exists(path):
+		return
+	voice.stream = load(path)
+	voice.play()
 
 
 func _play(name: String, db := 0.0) -> void:
@@ -368,28 +382,41 @@ func _handle_events() -> void:
 	for e in game.events:
 		var ev: String = e
 		if ev == "goal_a":
-			_play("cheer", -2.0)
-			_say("جوووول! الشبكة اتفتحت", 3.2)
+			_play("cheer", -4.0)
+			_say_voice("v_goal")
+			_say("جوووول! الشبكة اتفتحت", 3.4)
 		elif ev == "goal_b":
-			_play("ooh", -4.0)
+			_play("ooh", -6.0)
 			_say("هدف للخصم", 3.0)
 		elif ev.begins_with("shot"):
-			_play("kick", -3.0)
+			_play("kick", -5.0)
 			var si: int = int(ev.substr(5)) if ev.length() > 5 else -1
 			if si >= 0 and si < players.size():
 				players[si].kick()
-			if randf() < 0.35:
-				_say("تسديدة!", 1.6)
+			if si < 11 and randf() < 0.45:
+				_say_voice("v_shot")
+				_say("تسديدة!", 1.8)
+		elif ev == "miss":
+			if randf() < 0.5:
+				_say_voice("v_miss")
+				_say("فرصة ضائعة!", 1.8)
+		elif ev == "danger":
+			_say_voice("v_danger")
+			_say("كرة خطيرة قدام المرمى!", 2.0)
 		elif ev.begins_with("pass"):
-			_play("kick", -12.0)
+			_play("kick", -13.0)
 			var pi: int = int(ev.substr(5)) if ev.length() > 5 else -1
 			if pi >= 0 and pi < players.size():
 				players[pi].kick()
+			if pi < 11 and randf() < 0.3:
+				_say_voice("v_pass")
+				_say("باص جميل!", 1.6)
 		elif ev == "whistle":
-			_play("whistle", -6.0)
-			_say("نهاية الشوط", 2.4)
+			_play("whistle", -7.0)
+			_say_voice("v_whistle")
+			_say("صافرة النهاية", 2.4)
 		elif ev == "post":
-			_play("post", -4.0)
+			_play("post", -6.0)
 			_say("في القائم!", 2.0)
 	game.events.clear()
 

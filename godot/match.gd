@@ -50,6 +50,7 @@ var last_touch_time := -100.0
 var ctrl := -1
 var events: Array = []
 var last_carrier := -1
+var last_danger := -100.0
 var carrier_hold := 0.0
 
 var in_x := 0.0
@@ -370,6 +371,7 @@ func step(dt: float) -> void:
 			wait = 2.2
 			reset_positions(B)
 		else:
+			events.append("miss")
 			bx = clampf(bx, -8.0, 8.0)
 			bz = HALF_L - 6.0
 			bvx = 0.0
@@ -385,6 +387,7 @@ func step(dt: float) -> void:
 			wait = 2.2
 			reset_positions(A)
 		else:
+			events.append("miss")
 			bx = clampf(bx, -8.0, 8.0)
 			bz = -HALF_L + 6.0
 			bvx = 0.0
@@ -398,6 +401,11 @@ func step(dt: float) -> void:
 		bvz = 0.0
 		last_touch_time = now
 		last_touch_team = B if last_touch_team == A else A
+
+	# ---- danger call ----
+	if bz > HALF_L - 16.0 and now - last_danger > 14.0 and wait <= 0.0:
+		last_danger = now
+		events.append("danger")
 
 	# ---- clock ----
 	clock += dt
