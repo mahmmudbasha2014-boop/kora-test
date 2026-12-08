@@ -4,6 +4,9 @@ PKG=app.mahmoud.kora
 mkdir -p shots
 adb shell settings put global window_animation_scale 0 || true
 adb shell settings put global transition_animation_scale 0 || true
+# the emulator image pops the Google Assistant promo over the app; disable it so screenshots stay clean
+adb shell pm disable-user --user 0 com.google.android.googlequicksearchbox >/dev/null 2>&1 || true
+adb shell pm disable-user --user 0 com.google.android.apps.googleassistant >/dev/null 2>&1 || true
 echo "INSTALLING ${APK:-build/kora-ci.apk}"
 sha256sum "${APK:-build/kora-ci.apk}" || true
 adb install -r "${APK:-build/kora-ci.apk}" || exit 1
