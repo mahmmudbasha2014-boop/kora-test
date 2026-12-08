@@ -58,6 +58,13 @@ adb shell input tap $((W*82/100)) $((H-28))
 sleep 9
 adb exec-out screencap -p > shots/06_news_back.png
 dump_texts NEWS
+# scroll the news list to expose more rows (photo/story match check)
+adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*30/100)) 400
+sleep 2
+adb shell input swipe $((W/2)) $((H*75/100)) $((W/2)) $((H*30/100)) 400
+sleep 3
+adb exec-out screencap -p > shots/08_news_scrolled.png
+dump_texts NEWS2
 adb shell input tap $((W*42/100)) $((H*11/100))
 sleep 10
 adb exec-out screencap -p > shots/07_transfers.png
