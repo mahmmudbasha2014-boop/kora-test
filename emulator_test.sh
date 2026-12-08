@@ -7,6 +7,8 @@ adb shell settings put global transition_animation_scale 0 || true
 # the emulator image pops the Google Assistant promo over the app; disable it so screenshots stay clean
 adb shell pm disable-user --user 0 com.google.android.googlequicksearchbox >/dev/null 2>&1 || true
 adb shell pm disable-user --user 0 com.google.android.apps.googleassistant >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
+adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 echo "INSTALLING ${APK:-build/kora-ci.apk}"
 sha256sum "${APK:-build/kora-ci.apk}" || true
 adb install -r "${APK:-build/kora-ci.apk}" || exit 1
@@ -56,8 +58,8 @@ adb exec-out screencap -p > shots/05_matches_yesterday.png
 dump_texts YESTERDAY
 adb shell input keyevent KEYCODE_BACK >/dev/null 2>&1 || true
 sleep 1
-# news again, then transfers for the counter
-adb shell input tap $((W*82/100)) $((H-28))
+# news again (relaunch, so a system overlay cannot steal the screen), then transfers for the counter
+adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1 || true
 sleep 9
 adb exec-out screencap -p > shots/06_news_back.png
 dump_texts NEWS
@@ -66,6 +68,8 @@ sleep 10
 adb exec-out screencap -p > shots/07_transfers.png
 dump_texts TRANSFERS
 # world news tab: 365scores stories, where a stale source photo shows the letter tile
+adb shell am start -n $PKG/.MainActivity >/dev/null 2>&1 || true
+sleep 8
 adb shell input tap $((W*64/100)) $((H*19/100))
 sleep 10
 adb exec-out screencap -p > shots/08_news_world.png
