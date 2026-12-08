@@ -45,11 +45,13 @@ adb exec-out screencap -p > shots/02_matches.png
 dump_texts MATCHES
 # scroll the matches list so live/halftime cards further down the leagues are visible
 adb shell input swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*35/100)) 300
-sleep 2
-adb shell input swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*35/100)) 300
 sleep 3
 adb exec-out screencap -p > shots/09_matches_scrolled.png
 dump_texts MATCHES_SCROLLED
+adb shell input swipe $((W/2)) $((H*70/100)) $((W/2)) $((H*35/100)) 300
+sleep 3
+adb exec-out screencap -p > shots/10_matches_scrolled2.png
+dump_texts MATCHES_SCROLLED2
 # chips row: swipe right to bring the first chip (جدول البطولات) into view
 adb shell input swipe $((W*35/100)) $((H*17/100)) $((W*95/100)) $((H*17/100)) 350
 sleep 2
