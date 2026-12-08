@@ -48,6 +48,9 @@ var now := 0.0
 var last_touch_team := -1
 var last_touch_time := -100.0
 var ctrl := -1
+var events: Array = []
+var last_carrier := -1
+var carrier_hold := 0.0
 
 var in_x := 0.0
 var in_z := 0.0
@@ -62,7 +65,7 @@ func _init() -> void:
 			p.team = t
 			p.role = 0 if i == 0 else (1 if i <= 4 else (2 if i <= 8 else 3))
 			p.num = i + 1
-			p.speed = 6.4 if i == 0 else (7.6 if p.role == 3 else 7.2)
+			p.speed = 7.6 if i == 0 else (7.6 if p.role == 3 else 7.2)
 			p.hx = FORM[i].x * HALF_W
 			p.hz = (-1.0 if t == A else 1.0) * FORM[i].y * HALF_L
 			ps.append(p)
@@ -118,6 +121,18 @@ func nearest_to_ball(team: int) -> int:
 	return best
 
 
+func nearest_n(team: int, n: int) -> Array:
+	var arr: Array = []
+	for i in range(1, 11):
+		var p: Pl = ps[team * 11 + i]
+		arr.append([_dist(p.x, p.z, bx, bz), team * 11 + i])
+	arr.sort_custom(func(a, b): return a[0] < b[0])
+	var out: Array = []
+	for k in range(mini(n, arr.size())):
+		out.append(arr[k][1])
+	return out
+
+
 func nearest_outfield(team: int) -> int:
 	var best := -1
 	var bd := 1.0e9
@@ -142,19 +157,22 @@ func _set_banner(s: String) -> void:
 func shoot(idx: int) -> void:
 	var p: Pl = ps[idx]
 	var gz := goal_z(p.team)
-	var aim_x := clampf(bx * 0.2 + (randf() - 0.5) * 4.0, -GOAL_HALF + 0.5, GOAL_HALF - 0.5)
+	var d := sqrt(bx * bx + (gz - bz) * (gz - bz))
+	var spread := 0.8 + d * 0.12
+	var aim_x := clampf(bx * 0.1 + (randf() - 0.5) * 2.0 * spread, -GOAL_HALF - 3.5, GOAL_HALF + 3.5)
 	var dx := aim_x - bx
 	var dz := gz - bz
-	var d := sqrt(dx * dx + dz * dz)
 	if d < 0.5:
 		return
-	var sp := 24.0
-	bvx = dx / d * sp
-	bvz = dz / d * sp
+	var sp := 21.0 + randf() * 5.0
+	var dl := sqrt(dx * dx + dz * dz)
+	bvx = dx / dl * sp
+	bvz = dz / dl * sp
 	bvy = 2.6
 	by = maxf(by, 0.4)
 	last_touch_team = p.team
 	last_touch_time = now + 0.35
+	events.append("shot:%d" % idx)
 
 
 func do_pass(idx: int) -> void:
@@ -193,6 +211,7 @@ func do_pass(idx: int) -> void:
 	bvy = 1.2
 	last_touch_team = p.team
 	last_touch_time = now + 0.3
+	events.append("pass")
 
 
 func step(dt: float) -> void:
@@ -213,6 +232,8 @@ func step(dt: float) -> void:
 
 	var near_a := nearest_to_ball(A)
 	var near_b := nearest_to_ball(B)
+	var press_a := nearest_n(A, 2)
+	var press_b := nearest_n(B, 2)
 	ctrl = nearest_outfield(A)
 
 	var carrier := -1
@@ -225,6 +246,12 @@ func step(dt: float) -> void:
 	elif dm < 1.1:
 		carrier = m
 
+	if carrier != last_carrier:
+		last_carrier = carrier
+		carrier_hold = 0.0
+	elif carrier >= 0:
+		carrier_hold += dt
+
 	# ---- movement ----
 	for i in range(ps.size()):
 		var p: Pl = ps[i]
@@ -233,9 +260,9 @@ func step(dt: float) -> void:
 		var tx := 0.0
 		var tz := 0.0
 		if p.role == 0:
-			tx = clampf(bx * 0.22, -5.5, 5.5)
-			tz = -HALF_L + 1.2 if p.team == A else HALF_L - 1.2
-			if _dist(p.x, p.z, bx, bz) < 9.0 and (last_touch_team == 1 - p.team or carrier == i):
+			tx = clampf(bx * 0.55, -4.6, 4.6)
+			tz = -HALF_L + 1.4 if p.team == A else HALF_L - 1.4
+			if _dist(p.x, p.z, bx, bz) < 11.0 and (last_touch_team == 1 - p.team or carrier == i):
 				tx = bx
 				tz = bz
 		elif i == ctrl:
@@ -244,7 +271,7 @@ func step(dt: float) -> void:
 		elif i == carrier and p.team != A:
 			tx = clampf(bx * 0.35, -GOAL_HALF * 1.6, GOAL_HALF * 1.6)
 			tz = goal_z(p.team)
-		elif i == (near_a if p.team == A else near_b) and _dist(p.x, p.z, bx, bz) < 42.0:
+		elif ((i in press_a) if p.team == A else (i in press_b)) and _dist(p.x, p.z, bx, bz) < 42.0:
 			tx = bx + bvx * 0.22
 			tz = bz + bvz * 0.22
 		else:
@@ -282,9 +309,9 @@ func step(dt: float) -> void:
 		for k in range(1, 11):
 			var o: Pl = ps[A * 11 + k]
 			press = minf(press, _dist(o.x, o.z, p2.x, p2.z))
-		if to_goal < 27.0 and now - last_touch_time > 0.9:
+		if to_goal < 30.0 and carrier_hold > 0.45:
 			shoot(carrier)
-		elif press < 3.2 and now - last_touch_time > 0.7:
+		elif press < 3.4 and carrier_hold > 0.5:
 			do_pass(carrier)
 
 	# ---- ball sticks to the nearest player ----
@@ -338,6 +365,7 @@ func step(dt: float) -> void:
 	if bz > HALF_L - BALL_R:
 		if absf(bx) < GOAL_HALF and by < GOAL_H:
 			score_a += 1
+			events.append("goal_a")
 			_set_banner("هدف!")
 			wait = 2.2
 			reset_positions(B)
@@ -352,6 +380,7 @@ func step(dt: float) -> void:
 	elif bz < -HALF_L + BALL_R:
 		if absf(bx) < GOAL_HALF and by < GOAL_H:
 			score_b += 1
+			events.append("goal_b")
 			_set_banner("هدف!")
 			wait = 2.2
 			reset_positions(A)
@@ -376,8 +405,10 @@ func step(dt: float) -> void:
 		if half == 1:
 			half = 2
 			clock = 0.0
+			events.append("whistle")
 			_set_banner("الشوط التاني")
 			reset_positions(B)
 		else:
 			finished = true
+			events.append("whistle")
 			_set_banner("نهاية الماتش")

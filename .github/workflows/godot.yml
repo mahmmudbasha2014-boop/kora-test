@@ -34,12 +34,12 @@ jobs:
       - name: Install Godot
         if: steps.godotcache.outputs.cache-hit != 'true'
         run: bash get_godot.sh
-      - uses: android-actions/setup-android@v3
-      - name: Install Android build tools
+      - name: Android build tools
         working-directory: .
         run: |
-          yes | sdkmanager --licenses >/dev/null 2>&1 || true
-          sdkmanager "platform-tools" "build-tools;34.0.0" "platforms;android-34" >/dev/null
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/build-tools" || true
+          ls "$ANDROID_HOME/platforms" || true
       - name: Export APK
         run: |
           chmod +x ci_export.sh emulator_test.sh

@@ -1,7 +1,8 @@
 extends Control
-## Touch HUD: score, clock, banner, virtual joystick and two action buttons.
+## Touch HUD: scoreboard, clock, commentary, banner, virtual joystick, action buttons.
 
 var game: RefCounted = null
+var commentary := ""
 
 var font_reg: Font = null
 var font_bold: Font = null
@@ -17,6 +18,7 @@ var sb_pass: StyleBoxFlat
 var sb_shoot: StyleBoxFlat
 var sb_base: StyleBoxFlat
 var sb_knob: StyleBoxFlat
+var sb_panel: StyleBoxFlat
 
 
 func _ready() -> void:
@@ -33,8 +35,9 @@ func _ready() -> void:
 
 	sb_pass = _pill(Color(0.55, 0.30, 0.95, 0.92), 34)
 	sb_shoot = _pill(Color(0.98, 0.78, 0.20, 0.95), 34)
-	sb_base = _pill(Color(0.16, 0.10, 0.28, 0.55), 120)
-	sb_knob = _pill(Color(0.85, 0.78, 1.0, 0.85), 60)
+	sb_base = _pill(Color(0.16, 0.10, 0.28, 0.50), 120)
+	sb_knob = _pill(Color(0.88, 0.82, 1.0, 0.88), 60)
+	sb_panel = _pill(Color(0.07, 0.04, 0.14, 0.72), 18)
 	_layout()
 
 
@@ -80,23 +83,36 @@ func _draw() -> void:
 	if game == null:
 		return
 
-	# score
-	var score := "%s - %s" % [_ar(game.score_a), _ar(game.score_b)]
-	_text_at(score, Vector2(s.x * 0.5 - 220.0, 78.0), 440.0, 56, Color(1, 1, 1, 0.97), font_bold)
+	# scoreboard panel
+	var pw := 470.0
+	var ph := 84.0
+	var px := s.x * 0.5 - pw * 0.5
+	draw_style_box(sb_panel, Rect2(Vector2(px, 14.0), Vector2(pw, ph)))
 
-	# clock
+	var home_name := "فريقي"
+	var away_name := "الخصم"
+	_text_at(home_name, Vector2(px + pw * 0.56, 66.0), pw * 0.38, 30, Color(0.78, 0.62, 1.0), font_bold)
+	_text_at(away_name, Vector2(px + pw * 0.06, 66.0), pw * 0.38, 30, Color(1.0, 0.55, 0.55), font_bold)
+	var score := "%s  :  %s" % [_ar(game.score_a), _ar(game.score_b)]
+	_text_at(score, Vector2(px + pw * 0.33, 70.0), pw * 0.34, 46, Color(1, 1, 1, 0.98), font_bold)
+
+	# clock under the panel
 	var half_name := "الشوط الأول" if game.half == 1 else "الشوط التاني"
 	var mm := int(game.clock) / 60
 	var ss := int(game.clock) % 60
 	var tstr := "%02d:%02d" % [mm, ss]
-	_text_at("%s  %s" % [half_name, _ar(tstr)], Vector2(s.x - 420.0, 62.0), 400.0, 30, Color(0.92, 0.88, 1.0, 0.95), font_reg)
+	_text_at("%s  %s" % [half_name, _ar(tstr)], Vector2(s.x * 0.5 - 200.0, 132.0), 400.0, 26, Color(0.90, 0.86, 1.0, 0.85), font_reg)
 
 	# hint
-	_text_at("حرّك اللاعب بالجويستيك، وباص وشوت بالأزرار", Vector2(30.0, 52.0), 900.0, 26, Color(0.88, 0.84, 0.98, 0.75), font_reg)
+	_text_at("حرّك اللاعب بالجويستيك، وباص وشوت بالأزرار", Vector2(30.0, 52.0), 820.0, 24, Color(0.88, 0.84, 0.98, 0.70), font_reg)
+
+	# commentary
+	if commentary != "":
+		_text_at(commentary, Vector2(s.x * 0.5 - 420.0, s.y - 300.0), 840.0, 34, Color(1.0, 0.93, 0.55, 0.98), font_bold)
 
 	# banner
 	if game.banner != "":
-		_text_at(game.banner, Vector2(s.x * 0.5 - 400.0, s.y * 0.42), 800.0, 90, Color(1.0, 0.92, 0.35, 1.0), font_bold)
+		_text_at(game.banner, Vector2(s.x * 0.5 - 400.0, s.y * 0.40), 800.0, 92, Color(1.0, 0.92, 0.35, 1.0), font_bold)
 
 
 func _text_at(txt: String, pos: Vector2, w: float, size: int, col: Color, f: Font) -> void:

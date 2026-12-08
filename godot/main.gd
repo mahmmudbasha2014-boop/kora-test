@@ -3,6 +3,13 @@ extends Node3D
 
 const M := preload("res://match.gd")
 const HudScript := preload("res://hud.gd")
+const PlayerScript := preload("res://player.gd")
+
+const HOME_SHIRT := Color(0.47, 0.17, 0.88)
+const HOME_SHORTS := Color(0.96, 0.96, 0.98)
+const AWAY_SHIRT := Color(0.88, 0.13, 0.18)
+const AWAY_SHORTS := Color(0.09, 0.09, 0.13)
+const KEEPER_SHIRT := Color(0.97, 0.79, 0.16)
 
 var game: RefCounted = null
 var ball: MeshInstance3D = null
@@ -11,15 +18,25 @@ var ring: MeshInstance3D = null
 var cam: Camera3D = null
 var hud: Control = null
 
-const HOME := Color(0.47, 0.17, 0.88)
-const AWAY := Color(0.87, 0.16, 0.22)
-const KEEPER := Color(0.96, 0.78, 0.16)
+var amb: AudioStreamPlayer = null
+var pool: Array = []
+var pool_i := 0
+
+var commentary := ""
+var commentary_t := 0.0
+var cam_pos := Vector3(0, 15, -21)
+var cam_look := Vector3.ZERO
 
 
 func _ready() -> void:
 	game = M.new()
-	_build_world()
+	_build_environment()
+	_build_stadium()
+	_build_pitch()
 	_build_players()
+	_build_ball()
+	_build_camera()
+	_build_audio()
 	_build_hud()
 	_sync(0.0)
 
@@ -27,7 +44,7 @@ func _ready() -> void:
 func _mat(c: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = c
-	m.roughness = 0.9
+	m.roughness = 0.85
 	return m
 
 
@@ -42,37 +59,133 @@ func _box(size: Vector3, pos: Vector3, c: Color) -> MeshInstance3D:
 	return mi
 
 
-func _build_world() -> void:
+func _build_environment() -> void:
 	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color(0.05, 0.02, 0.11)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.66, 0.63, 0.78)
-	env.ambient_light_energy = 0.7
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.04, 0.03, 0.12)
+	sky_mat.sky_horizon_color = Color(0.16, 0.09, 0.28)
+	sky_mat.ground_bottom_color = Color(0.03, 0.02, 0.06)
+	sky_mat.ground_horizon_color = Color(0.14, 0.08, 0.24)
+	sky_mat.sun_angle_max = 40.0
+	var sky := Sky.new()
+	sky.sky_material = sky_mat
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 1.0
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
-	var light := DirectionalLight3D.new()
-	light.rotation_degrees = Vector3(-55.0, -35.0, 0.0)
-	light.light_energy = 1.15
-	light.shadow_enabled = false
-	add_child(light)
+	var key := DirectionalLight3D.new()
+	key.rotation_degrees = Vector3(-58.0, -30.0, 0.0)
+	key.light_energy = 1.35
+	key.light_color = Color(1.0, 0.98, 0.94)
+	add_child(key)
 
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-40.0, 150.0, 0.0)
+	fill.light_energy = 0.45
+	fill.light_color = Color(0.75, 0.80, 1.0)
+	add_child(fill)
+
+
+func _build_stadium() -> void:
 	# outfield ground
-	_box(Vector3(140.0, 0.3, 190.0), Vector3(0.0, -0.22, 0.0), Color(0.04, 0.13, 0.06))
+	_box(Vector3(260.0, 0.4, 320.0), Vector3(0.0, -0.30, 0.0), Color(0.035, 0.10, 0.05))
 
-	# striped pitch
-	var stripes := 12
+	# stands: four sloped blocks around the pitch
+	var stand_col := Color(0.10, 0.09, 0.16)
+	var back_col := Color(0.07, 0.06, 0.12)
+	var sides := [
+		{"pos": Vector3(0, 5.0, -78.0), "rot": 0.0, "len": 190.0},
+		{"pos": Vector3(0, 5.0, 78.0), "rot": 180.0, "len": 190.0},
+		{"pos": Vector3(-86.0, 5.0, 0.0), "rot": 90.0, "len": 190.0},
+		{"pos": Vector3(86.0, 5.0, 0.0), "rot": -90.0, "len": 190.0},
+	]
+	for s in sides:
+		var block := _box(Vector3(s["len"], 0.6, 22.0), s["pos"], stand_col)
+		block.rotation_degrees = Vector3(-22.0, s["rot"], 0.0)
+		var back := _box(Vector3(s["len"], 12.0, 0.8), Vector3(s["pos"].x * 1.16, 6.0, s["pos"].z * 1.16), back_col)
+		back.rotation_degrees = Vector3(0.0, s["rot"], 0.0)
+
+	# crowd
+	var crowd := MultiMesh.new()
+	crowd.transform_format = MultiMesh.TRANSFORM_3D
+	crowd.use_colors = true
+	var cm := BoxMesh.new()
+	cm.size = Vector3(0.42, 0.6, 0.42)
+	crowd.mesh = cm
+	var seats: Array = []
+	var palette := [
+		Color(0.85, 0.25, 0.30), Color(0.25, 0.45, 0.90), Color(0.95, 0.85, 0.35),
+		Color(0.90, 0.90, 0.95), Color(0.30, 0.75, 0.45), Color(0.70, 0.35, 0.85),
+		Color(0.95, 0.55, 0.20), Color(0.20, 0.20, 0.28),
+	]
+	for side in range(4):
+		for row in range(9):
+			var count := 46
+			for i in range(count):
+				var t := (float(i) / float(count - 1) - 0.5) * 168.0
+				var depth := 12.0 + float(row) * 2.0
+				var h := 1.4 + float(row) * 1.05
+				var pos := Vector3.ZERO
+				match side:
+					0:
+						pos = Vector3(t, h, -64.0 - depth)
+					1:
+						pos = Vector3(t, h, 64.0 + depth)
+					2:
+						pos = Vector3(-64.0 - depth, h, t)
+					_:
+						pos = Vector3(64.0 + depth, h, t)
+				seats.append({"p": pos, "c": palette[randi() % palette.size()]})
+	crowd.instance_count = seats.size()
+	for i in range(seats.size()):
+		var s: Dictionary = seats[i]
+		crowd.set_instance_transform(i, Transform3D(Basis(), s["p"]))
+		crowd.set_instance_color(i, s["c"])
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = crowd
+	var crowd_mat := StandardMaterial3D.new()
+	crowd_mat.vertex_color_use_as_albedo = true
+	crowd_mat.roughness = 1.0
+	mmi.material_override = crowd_mat
+	add_child(mmi)
+
+	# floodlight towers
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var pole := MeshInstance3D.new()
+			var cyl := CylinderMesh.new()
+			cyl.top_radius = 0.5
+			cyl.bottom_radius = 0.8
+			cyl.height = 26.0
+			pole.mesh = cyl
+			pole.position = Vector3(sx * 92.0, 13.0, sz * 86.0)
+			pole.material_override = _mat(Color(0.16, 0.16, 0.22))
+			add_child(pole)
+			var head := _box(Vector3(7.0, 3.4, 0.7), Vector3(sx * 92.0, 26.5, sz * 86.0), Color(1.0, 0.98, 0.86))
+			head.rotation_degrees = Vector3(0.0, 0.0, 0.0)
+			var hm := StandardMaterial3D.new()
+			hm.albedo_color = Color(1.0, 0.97, 0.85)
+			hm.emission_enabled = true
+			hm.emission = Color(1.0, 0.95, 0.80)
+			hm.emission_energy_multiplier = 2.0
+			head.material_override = hm
+
+
+func _build_pitch() -> void:
+	var stripes := 14
 	var total := M.HALF_L * 2.0
 	var depth := total / float(stripes)
 	for i in range(stripes):
 		var z0 := -M.HALF_L + depth * float(i)
-		var c := Color(0.10, 0.45, 0.17) if i % 2 == 0 else Color(0.08, 0.38, 0.14)
+		var c := Color(0.11, 0.46, 0.19) if i % 2 == 0 else Color(0.08, 0.38, 0.15)
 		_box(Vector3(M.HALF_W * 2.0, 0.12, depth), Vector3(0.0, -0.06, z0 + depth * 0.5), c)
 
-	# white lines
-	var line := Color(0.95, 0.96, 1.0)
+	var line := Color(0.96, 0.97, 1.0)
 	var lw := 0.16
 	var ly := 0.02
 	_box(Vector3(lw, 0.04, total), Vector3(-M.HALF_W, ly, 0.0), line)
@@ -81,7 +194,6 @@ func _build_world() -> void:
 	_box(Vector3(M.HALF_W * 2.0, 0.04, lw), Vector3(0.0, ly, M.HALF_L), line)
 	_box(Vector3(M.HALF_W * 2.0, 0.04, lw), Vector3(0.0, ly, 0.0), line)
 
-	# centre circle
 	var circle := MeshInstance3D.new()
 	var tor := TorusMesh.new()
 	tor.inner_radius = 9.0
@@ -93,101 +205,124 @@ func _build_world() -> void:
 	circle.material_override = _mat(line)
 	add_child(circle)
 
-	# penalty and goal areas
 	for side in [-1.0, 1.0]:
 		var gz: float = side * M.HALF_L
-		# penalty box: 16.5 deep, 40.3 wide
 		_box(Vector3(40.3, 0.04, lw), Vector3(0.0, ly, gz - side * 16.5), line)
 		_box(Vector3(lw, 0.04, 16.5), Vector3(-20.15, ly, gz - side * 8.25), line)
 		_box(Vector3(lw, 0.04, 16.5), Vector3(20.15, ly, gz - side * 8.25), line)
-		# six yard box: 5.5 deep, 18.32 wide
 		_box(Vector3(18.32, 0.04, lw), Vector3(0.0, ly, gz - side * 5.5), line)
 		_box(Vector3(lw, 0.04, 5.5), Vector3(-9.16, ly, gz - side * 2.75), line)
 		_box(Vector3(lw, 0.04, 5.5), Vector3(9.16, ly, gz - side * 2.75), line)
+		# penalty spot
+		var spot := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = 0.22
+		cyl.bottom_radius = 0.22
+		cyl.height = 0.05
+		spot.mesh = cyl
+		spot.position = Vector3(0.0, ly, gz - side * 11.0)
+		spot.material_override = _mat(line)
+		add_child(spot)
 		# goal frame
 		_box(Vector3(0.12, M.GOAL_H, 0.12), Vector3(-M.GOAL_HALF, M.GOAL_H * 0.5, gz), line)
 		_box(Vector3(0.12, M.GOAL_H, 0.12), Vector3(M.GOAL_HALF, M.GOAL_H * 0.5, gz), line)
 		_box(Vector3(M.GOAL_HALF * 2.0, 0.12, 0.12), Vector3(0.0, M.GOAL_H, gz), line)
-		# net hint: a flat panel behind the goal
-		_box(Vector3(M.GOAL_HALF * 2.0, M.GOAL_H, 0.05), Vector3(0.0, M.GOAL_H * 0.5, gz + side * 1.6), Color(0.09, 0.11, 0.16))
+		# net: thin grid panels behind the goal
+		for k in range(7):
+			_box(Vector3(M.GOAL_HALF * 2.0, 0.03, 0.03), Vector3(0.0, 0.35 + float(k) * 0.35, gz + side * 1.5), Color(0.85, 0.88, 0.95))
+		for k in range(7):
+			_box(Vector3(0.03, M.GOAL_H, 0.03), Vector3(-M.GOAL_HALF + float(k) * (M.GOAL_HALF * 2.0 / 6.0), M.GOAL_H * 0.5, gz + side * 1.5), Color(0.85, 0.88, 0.95))
 
-	# ball
+
+func _build_players() -> void:
+	for i in range(22):
+		var p = game.ps[i]
+		var node := Node3D.new()
+		node.set_script(PlayerScript)
+		var shirt := HOME_SHIRT
+		var shorts := HOME_SHORTS
+		if p.team == M.B:
+			shirt = AWAY_SHIRT
+			shorts = AWAY_SHORTS
+		if p.role == 0:
+			shirt = KEEPER_SHIRT
+			shorts = Color(0.10, 0.10, 0.12)
+		add_child(node)
+		node.setup(shirt, shorts, shirt.darkened(0.25))
+		players.append(node)
+
 	ball = MeshInstance3D.new()
 	var sm := SphereMesh.new()
 	sm.radius = M.BALL_R
 	sm.height = M.BALL_R * 2.0
 	sm.radial_segments = 16
-	sm.rings = 8
+	sm.rings = 10
 	ball.mesh = sm
 	var bmat := StandardMaterial3D.new()
 	bmat.albedo_color = Color(1.0, 1.0, 1.0)
 	bmat.emission_enabled = true
-	bmat.emission = Color(0.25, 0.25, 0.3)
+	bmat.emission = Color(0.18, 0.18, 0.22)
 	ball.material_override = bmat
 	add_child(ball)
 
-	# selection ring under the controlled player
 	ring = MeshInstance3D.new()
 	var cm := CylinderMesh.new()
-	cm.top_radius = 0.62
-	cm.bottom_radius = 0.62
+	cm.top_radius = 0.60
+	cm.bottom_radius = 0.60
 	cm.height = 0.03
 	cm.radial_segments = 24
 	ring.mesh = cm
 	var rmat := StandardMaterial3D.new()
-	rmat.albedo_color = Color(1.0, 0.9, 0.35)
+	rmat.albedo_color = Color(1.0, 0.92, 0.40)
 	rmat.emission_enabled = true
-	rmat.emission = Color(0.9, 0.75, 0.2)
+	rmat.emission = Color(0.95, 0.82, 0.25)
+	rmat.emission_energy_multiplier = 1.4
 	ring.material_override = rmat
 	add_child(ring)
 
+
+func _build_ball() -> void:
+	pass
+
+
+func _build_camera() -> void:
 	cam = Camera3D.new()
-	cam.fov = 58.0
+	cam.fov = 62.0
 	cam.near = 0.3
-	cam.far = 260.0
+	cam.far = 420.0
 	cam.current = true
+	cam_pos = Vector3(0.0, 15.0, -21.0)
 	add_child(cam)
 
 
-func _build_players() -> void:
-	for i in range(22):
-		var root := Node3D.new()
-		var p = game.ps[i]
-		var c := HOME if p.team == M.A else AWAY
-		if p.role == 0:
-			c = KEEPER
+func _build_audio() -> void:
+	amb = AudioStreamPlayer.new()
+	var crowd: AudioStreamWAV = load("res://sfx/crowd.wav")
+	if crowd != null:
+		crowd.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		crowd.loop_begin = 0
+		crowd.loop_end = 0
+		amb.stream = crowd
+		amb.volume_db = -16.0
+		add_child(amb)
+		amb.play()
+	for i in range(4):
+		var p := AudioStreamPlayer.new()
+		add_child(p)
+		pool.append(p)
 
-		var body := MeshInstance3D.new()
-		var cap := CapsuleMesh.new()
-		cap.radius = 0.30
-		cap.height = 1.30
-		cap.radial_segments = 12
-		body.mesh = cap
-		body.position = Vector3(0.0, 0.95, 0.0)
-		body.material_override = _mat(c)
-		root.add_child(body)
 
-		var head := MeshInstance3D.new()
-		var hs := SphereMesh.new()
-		hs.radius = 0.17
-		hs.height = 0.34
-		hs.radial_segments = 12
-		hs.rings = 6
-		head.mesh = hs
-		head.position = Vector3(0.0, 1.78, 0.0)
-		head.material_override = _mat(Color(0.72, 0.55, 0.42))
-		root.add_child(head)
-
-		var legs := MeshInstance3D.new()
-		var lb := BoxMesh.new()
-		lb.size = Vector3(0.34, 0.7, 0.26)
-		legs.mesh = lb
-		legs.position = Vector3(0.0, 0.35, 0.0)
-		legs.material_override = _mat(c.darkened(0.25))
-		root.add_child(legs)
-
-		add_child(root)
-		players.append(root)
+func _play(name: String, db := 0.0) -> void:
+	if pool.is_empty():
+		return
+	var path := "res://sfx/%s.wav" % name
+	if not ResourceLoader.exists(path):
+		return
+	var p: AudioStreamPlayer = pool[pool_i % pool.size()]
+	pool_i += 1
+	p.stream = load(path)
+	p.volume_db = db
+	p.play()
 
 
 func _build_hud() -> void:
@@ -201,12 +336,47 @@ func _build_hud() -> void:
 
 func _process(delta: float) -> void:
 	game.step(delta)
+	_handle_events()
 	_sync(delta)
+	if commentary_t > 0.0:
+		commentary_t -= delta
+		if commentary_t <= 0.0:
+			commentary = ""
 	if hud != null:
+		hud.commentary = commentary
 		hud.refresh()
 
 
-func _sync(_delta: float) -> void:
+func _say(text: String, seconds := 2.6) -> void:
+	commentary = text
+	commentary_t = seconds
+
+
+func _handle_events() -> void:
+	for e in game.events:
+		var ev: String = e
+		if ev == "goal_a":
+			_play("cheer", -2.0)
+			_say("جوووول! الشبكة اتفتحت", 3.2)
+		elif ev == "goal_b":
+			_play("ooh", -4.0)
+			_say("هدف للخصم", 3.0)
+		elif ev == "shot":
+			_play("kick", -3.0)
+			if randf() < 0.35:
+				_say("تسديدة!", 1.6)
+		elif ev == "pass":
+			_play("kick", -12.0)
+		elif ev == "whistle":
+			_play("whistle", -6.0)
+			_say("نهاية الشوط", 2.4)
+		elif ev == "post":
+			_play("post", -4.0)
+			_say("في القائم!", 2.0)
+	game.events.clear()
+
+
+func _sync(delta: float) -> void:
 	if game == null:
 		return
 	for i in range(players.size()):
@@ -215,14 +385,35 @@ func _sync(_delta: float) -> void:
 		node.position = Vector3(p.x, 0.0, p.z)
 		var dx: float = p.x - p.px
 		var dz: float = p.z - p.pz
+		var spd := 0.0
+		if delta > 0.0:
+			spd = sqrt(dx * dx + dz * dz) / delta
 		if absf(dx) + absf(dz) > 0.0005:
 			node.rotation.y = atan2(dx, dz)
+		node.animate(delta, spd)
+
 	if ball != null:
 		ball.position = Vector3(game.bx, game.by, game.bz)
+		var vx: float = game.bvx
+		var vz: float = game.bvz
+		var vlen: float = sqrt(vx * vx + vz * vz)
+		if vlen > 0.2 and delta > 0.0:
+			var axis := Vector3(vz, 0.0, -vx).normalized()
+			ball.rotate(axis, vlen * delta / M.BALL_R * 0.35)
+
 	if ring != null and game.ctrl >= 0:
 		var cp = game.ps[game.ctrl]
 		ring.position = Vector3(cp.x, 0.03, cp.z)
+
 	if cam != null:
-		var cz: float = clampf(game.bz - 21.0, -M.HALF_L + 1.0, M.HALF_L - 1.0)
-		cam.position = Vector3(game.bx * 0.42, 15.0, cz)
-		cam.look_at(Vector3(game.bx * 0.6, 0.0, game.bz + 8.0), Vector3.UP)
+		var target := Vector3(game.bx * 0.40, 14.0, clampf(game.bz - 20.0, -M.HALF_L + 2.0, M.HALF_L - 2.0))
+		var look := Vector3(game.bx * 0.6, 0.0, game.bz + 9.0)
+		if delta > 0.0:
+			var k: float = clampf(delta * 5.0, 0.0, 1.0)
+			cam_pos = cam_pos.lerp(target, k)
+			cam_look = cam_look.lerp(look, k)
+		else:
+			cam_pos = target
+			cam_look = look
+		cam.position = cam_pos
+		cam.look_at(cam_look, Vector3.UP)
