@@ -40,6 +40,22 @@ func setup(shirt_c: Color, shorts_c: Color, socks_c: Color) -> void:
 
 	var box := BoxMesh.new()
 
+	# soft shadow blob so players sit on the grass
+	var shadow_mesh := CylinderMesh.new()
+	shadow_mesh.top_radius = 0.44
+	shadow_mesh.bottom_radius = 0.44
+	shadow_mesh.height = 0.02
+	shadow_mesh.radial_segments = 16
+	var sh := MeshInstance3D.new()
+	sh.mesh = shadow_mesh
+	var shmat := StandardMaterial3D.new()
+	shmat.albedo_color = Color(0.02, 0.05, 0.02, 0.45)
+	shmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	shmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sh.material_override = shmat
+	sh.position = Vector3(0, 0.03, 0)
+	add_child(sh)
+
 	# torso
 	torso = Node3D.new()
 	torso.position = Vector3(0, 1.12, 0)

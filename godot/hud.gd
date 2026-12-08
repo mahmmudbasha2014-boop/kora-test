@@ -13,6 +13,7 @@ var knob := Vector2.ZERO
 var joy_id := -1
 var pass_rect := Rect2()
 var shoot_rect := Rect2()
+var restart_rect := Rect2()
 
 var sb_pass: StyleBoxFlat
 var sb_shoot: StyleBoxFlat
@@ -111,8 +112,22 @@ func _draw() -> void:
 		_text_at(commentary, Vector2(s.x * 0.5 - 420.0, s.y - 300.0), 840.0, 34, Color(1.0, 0.93, 0.55, 0.98), font_bold)
 
 	# banner
-	if game.banner != "":
+	if game.banner != "" and not game.finished:
 		_text_at(game.banner, Vector2(s.x * 0.5 - 400.0, s.y * 0.40), 800.0, 92, Color(1.0, 0.92, 0.35, 1.0), font_bold)
+
+	# full time result panel
+	if game.finished:
+		var rw := 640.0
+		var rh := 320.0
+		var rx := s.x * 0.5 - rw * 0.5
+		var ry := s.y * 0.5 - rh * 0.5
+		draw_style_box(sb_panel, Rect2(Vector2(rx, ry), Vector2(rw, rh)))
+		_text_at("نهاية الماتش", Vector2(rx, ry + 74.0), rw, 40, Color(1.0, 0.92, 0.55, 1.0), font_bold)
+		var fs := "%s  -  %s" % [_ar(game.score_a), _ar(game.score_b)]
+		_text_at(fs, Vector2(rx, ry + 168.0), rw, 76, Color(1, 1, 1, 1.0), font_bold)
+		restart_rect = Rect2(rx + rw * 0.5 - 150.0, ry + rh - 92.0, 300.0, 66.0)
+		draw_style_box(sb_shoot, restart_rect)
+		_text_center("ماتش جديد", restart_rect, 32, Color(0.15, 0.06, 0.02, 0.95), font_bold)
 
 
 func _text_at(txt: String, pos: Vector2, w: float, size: int, col: Color, f: Font) -> void:
@@ -158,6 +173,12 @@ func _gui_input(event: InputEvent) -> void:
 
 
 func _press(pos: Vector2, id: int) -> void:
+	if game != null and game.finished:
+		if restart_rect.has_point(pos):
+			game.new_match()
+			commentary = ""
+			queue_redraw()
+		return
 	if pos.distance_to(joy_c) < JOY_R * 1.4:
 		joy_id = id
 		_set_joy(pos)

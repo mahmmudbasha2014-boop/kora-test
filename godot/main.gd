@@ -25,10 +25,12 @@ var pool_i := 0
 var commentary := ""
 var commentary_t := 0.0
 var cam_pos := Vector3(0, 15, -21)
+var autoplay := false
 var cam_look := Vector3.ZERO
 
 
 func _ready() -> void:
+	autoplay = OS.get_environment("GOAL_AUTOPLAY") == "1"
 	game = M.new()
 	_build_environment()
 	_build_stadium()
@@ -335,6 +337,8 @@ func _build_hud() -> void:
 
 
 func _process(delta: float) -> void:
+	if autoplay:
+		_bot_drive()
 	game.step(delta)
 	_handle_events()
 	_sync(delta)
@@ -361,12 +365,18 @@ func _handle_events() -> void:
 		elif ev == "goal_b":
 			_play("ooh", -4.0)
 			_say("هدف للخصم", 3.0)
-		elif ev == "shot":
+		elif ev.begins_with("shot"):
 			_play("kick", -3.0)
+			var si: int = int(ev.substr(5)) if ev.length() > 5 else -1
+			if si >= 0 and si < players.size():
+				players[si].kick()
 			if randf() < 0.35:
 				_say("تسديدة!", 1.6)
-		elif ev == "pass":
+		elif ev.begins_with("pass"):
 			_play("kick", -12.0)
+			var pi: int = int(ev.substr(5)) if ev.length() > 5 else -1
+			if pi >= 0 and pi < players.size():
+				players[pi].kick()
 		elif ev == "whistle":
 			_play("whistle", -6.0)
 			_say("نهاية الشوط", 2.4)
@@ -406,8 +416,8 @@ func _sync(delta: float) -> void:
 		ring.position = Vector3(cp.x, 0.03, cp.z)
 
 	if cam != null:
-		var target := Vector3(game.bx * 0.40, 14.0, clampf(game.bz - 20.0, -M.HALF_L + 2.0, M.HALF_L - 2.0))
-		var look := Vector3(game.bx * 0.6, 0.0, game.bz + 9.0)
+		var target := Vector3(game.bx * 0.42, 11.5, clampf(game.bz - 17.5, -M.HALF_L + 2.0, M.HALF_L - 2.0))
+		var look := Vector3(game.bx * 0.62, 0.0, game.bz + 8.0)
 		if delta > 0.0:
 			var k: float = clampf(delta * 5.0, 0.0, 1.0)
 			cam_pos = cam_pos.lerp(target, k)
@@ -417,3 +427,25 @@ func _sync(delta: float) -> void:
 			cam_look = look
 		cam.position = cam_pos
 		cam.look_at(cam_look, Vector3.UP)
+
+
+func _bot_drive() -> void:
+	if game.ctrl < 0:
+		return
+	var c = game.ps[game.ctrl]
+	var dx: float = game.bx - c.x
+	var dz: float = game.bz - c.z
+	var d: float = sqrt(dx * dx + dz * dz)
+	if d < 1.0:
+		var gz: float = game.goal_z(0)
+		var gx: float = 0.0 - c.x
+		var gzz: float = gz - c.z
+		var gd: float = sqrt(gx * gx + gzz * gzz)
+		if gd > 0.01:
+			game.in_x = gx / gd
+			game.in_z = gzz / gd
+		if gd < 26.0:
+			game.shoot_pressed = true
+	else:
+		game.in_x = clampf(dx / 5.0, -1.0, 1.0)
+		game.in_z = clampf(dz / 5.0, -1.0, 1.0)

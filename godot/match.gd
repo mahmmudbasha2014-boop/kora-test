@@ -211,7 +211,7 @@ func do_pass(idx: int) -> void:
 	bvy = 1.2
 	last_touch_team = p.team
 	last_touch_time = now + 0.3
-	events.append("pass")
+	events.append("pass:%d" % idx)
 
 
 func step(dt: float) -> void:
