@@ -26,11 +26,18 @@ var commentary := ""
 var commentary_t := 0.0
 var cam_pos := Vector3(0, 15, -21)
 var autoplay := false
+var shots_dir := ""
+var shot_t := 0.0
+var shot_i := 0
+var frame_mode := false
+var frame_i := 0
 var cam_look := Vector3.ZERO
 
 
 func _ready() -> void:
 	autoplay = OS.get_environment("GOAL_AUTOPLAY") == "1"
+	shots_dir = OS.get_environment("GOAL_SHOTS_DIR")
+	frame_mode = OS.get_environment("GOAL_FRAMES") == "1"
 	game = M.new()
 	_build_environment()
 	_build_stadium()
@@ -97,57 +104,57 @@ func _build_stadium() -> void:
 	# outfield ground
 	_box(Vector3(260.0, 0.4, 320.0), Vector3(0.0, -0.30, 0.0), Color(0.035, 0.10, 0.05))
 
-	# stands: four sloped blocks around the pitch
-	var stand_col := Color(0.10, 0.09, 0.16)
-	var back_col := Color(0.07, 0.06, 0.12)
-	var sides := [
-		{"pos": Vector3(0, 5.0, -78.0), "rot": 0.0, "len": 190.0},
-		{"pos": Vector3(0, 5.0, 78.0), "rot": 180.0, "len": 190.0},
-		{"pos": Vector3(-86.0, 5.0, 0.0), "rot": 90.0, "len": 190.0},
-		{"pos": Vector3(86.0, 5.0, 0.0), "rot": -90.0, "len": 190.0},
-	]
-	for s in sides:
-		var block := _box(Vector3(s["len"], 0.6, 22.0), s["pos"], stand_col)
-		block.rotation_degrees = Vector3(-22.0, s["rot"], 0.0)
-		var back := _box(Vector3(s["len"], 12.0, 0.8), Vector3(s["pos"].x * 1.16, 6.0, s["pos"].z * 1.16), back_col)
-		back.rotation_degrees = Vector3(0.0, s["rot"], 0.0)
-
-	# crowd
-	var crowd := MultiMesh.new()
-	crowd.transform_format = MultiMesh.TRANSFORM_3D
-	crowd.use_colors = true
-	var cm := BoxMesh.new()
-	cm.size = Vector3(0.42, 0.6, 0.42)
-	crowd.mesh = cm
+	# tiered stands with a crowd sitting on the steps
+	var stand_col := Color(0.13, 0.12, 0.20)
+	var back_col := Color(0.07, 0.06, 0.13)
+	var near := 63.0
+	var rows := 9
+	var row_dz := 2.3
+	var row_dy := 1.0
+	var first_y := 1.5
 	var seats: Array = []
 	var palette := [
 		Color(0.85, 0.25, 0.30), Color(0.25, 0.45, 0.90), Color(0.95, 0.85, 0.35),
 		Color(0.90, 0.90, 0.95), Color(0.30, 0.75, 0.45), Color(0.70, 0.35, 0.85),
-		Color(0.95, 0.55, 0.20), Color(0.20, 0.20, 0.28),
+		Color(0.95, 0.55, 0.20), Color(0.22, 0.22, 0.30),
 	]
 	for side in range(4):
-		for row in range(9):
-			var count := 46
+		for r in range(rows):
+			var d := near + float(r) * row_dz
+			var top := first_y + float(r) * row_dy
+			var along := 190.0
+			var step_size := Vector3(along, row_dy, row_dz) if side < 2 else Vector3(row_dz, row_dy, along)
+			var step_pos := Vector3(0, top - row_dy * 0.5, -d) if side == 0 else (
+				Vector3(0, top - row_dy * 0.5, d) if side == 1 else (
+					Vector3(-d, top - row_dy * 0.5, 0) if side == 2 else Vector3(d, top - row_dy * 0.5, 0)))
+			_box(step_size, step_pos, stand_col)
+			var count := 44
 			for i in range(count):
-				var t := (float(i) / float(count - 1) - 0.5) * 168.0
-				var depth := 12.0 + float(row) * 2.0
-				var h := 1.4 + float(row) * 1.05
-				var pos := Vector3.ZERO
-				match side:
-					0:
-						pos = Vector3(t, h, -64.0 - depth)
-					1:
-						pos = Vector3(t, h, 64.0 + depth)
-					2:
-						pos = Vector3(-64.0 - depth, h, t)
-					_:
-						pos = Vector3(64.0 + depth, h, t)
+				var t := (float(i) / float(count - 1) - 0.5) * 178.0
+				var pos := Vector3(t, top + 0.32, -d) if side == 0 else (
+					Vector3(t, top + 0.32, d) if side == 1 else (
+						Vector3(-d, top + 0.32, t) if side == 2 else Vector3(d, top + 0.32, t)))
 				seats.append({"p": pos, "c": palette[randi() % palette.size()]})
+		# back wall behind the last row
+		var bw := 12.0
+		var wall_size := Vector3(190.0, bw, 1.0) if side < 2 else Vector3(1.0, bw, 190.0)
+		var wall_d := near + float(rows) * row_dz + 1.0
+		var wall_pos := Vector3(0, bw * 0.5, -wall_d) if side == 0 else (
+			Vector3(0, bw * 0.5, wall_d) if side == 1 else (
+				Vector3(-wall_d, bw * 0.5, 0) if side == 2 else Vector3(wall_d, bw * 0.5, 0)))
+		_box(wall_size, wall_pos, back_col)
+
+	var crowd := MultiMesh.new()
+	crowd.transform_format = MultiMesh.TRANSFORM_3D
+	crowd.use_colors = true
+	var cm := BoxMesh.new()
+	cm.size = Vector3(0.42, 0.62, 0.42)
+	crowd.mesh = cm
 	crowd.instance_count = seats.size()
 	for i in range(seats.size()):
-		var s: Dictionary = seats[i]
-		crowd.set_instance_transform(i, Transform3D(Basis(), s["p"]))
-		crowd.set_instance_color(i, s["c"])
+		var sd: Dictionary = seats[i]
+		crowd.set_instance_transform(i, Transform3D(Basis(), sd["p"]))
+		crowd.set_instance_color(i, sd["c"])
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = crowd
 	var crowd_mat := StandardMaterial3D.new()
@@ -255,15 +262,15 @@ func _build_players() -> void:
 
 	ball = MeshInstance3D.new()
 	var sm := SphereMesh.new()
-	sm.radius = M.BALL_R
-	sm.height = M.BALL_R * 2.0
+	sm.radius = M.BALL_R * 1.25
+	sm.height = M.BALL_R * 2.5
 	sm.radial_segments = 16
 	sm.rings = 10
 	ball.mesh = sm
 	var bmat := StandardMaterial3D.new()
 	bmat.albedo_color = Color(1.0, 1.0, 1.0)
 	bmat.emission_enabled = true
-	bmat.emission = Color(0.18, 0.18, 0.22)
+	bmat.emission = Color(0.55, 0.55, 0.60)
 	ball.material_override = bmat
 	add_child(ball)
 
@@ -349,6 +356,7 @@ func _process(delta: float) -> void:
 	if hud != null:
 		hud.commentary = commentary
 		hud.refresh()
+	_capture(delta)
 
 
 func _say(text: String, seconds := 2.6) -> void:
@@ -449,3 +457,22 @@ func _bot_drive() -> void:
 	else:
 		game.in_x = clampf(dx / 5.0, -1.0, 1.0)
 		game.in_z = clampf(dz / 5.0, -1.0, 1.0)
+
+
+func _capture(delta: float) -> void:
+	if shots_dir == "":
+		return
+	if frame_mode:
+		frame_i += 1
+		if frame_i % 2 == 0 and frame_i < 1200:
+			var fi := get_viewport().get_texture().get_image()
+			if fi != null:
+				fi.save_png("%s/f_%04d.png" % [shots_dir, frame_i / 2])
+		return
+	shot_t += delta
+	if shot_t >= 2.5 and shot_i < 8:
+		shot_t = 0.0
+		shot_i += 1
+		var img := get_viewport().get_texture().get_image()
+		if img != null:
+			img.save_png("%s/shot_%d.png" % [shots_dir, shot_i])

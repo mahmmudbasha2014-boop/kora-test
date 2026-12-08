@@ -20,6 +20,7 @@ var sb_shoot: StyleBoxFlat
 var sb_base: StyleBoxFlat
 var sb_knob: StyleBoxFlat
 var sb_panel: StyleBoxFlat
+var sb_pill_dark: StyleBoxFlat
 
 
 func _ready() -> void:
@@ -38,7 +39,8 @@ func _ready() -> void:
 	sb_shoot = _pill(Color(0.98, 0.78, 0.20, 0.95), 34)
 	sb_base = _pill(Color(0.16, 0.10, 0.28, 0.50), 120)
 	sb_knob = _pill(Color(0.88, 0.82, 1.0, 0.88), 60)
-	sb_panel = _pill(Color(0.07, 0.04, 0.14, 0.72), 18)
+	sb_panel = _pill(Color(0.07, 0.04, 0.14, 0.80), 18)
+	sb_pill_dark = _pill(Color(0.06, 0.03, 0.12, 0.94), 21)
 	_layout()
 
 
@@ -85,27 +87,26 @@ func _draw() -> void:
 		return
 
 	# scoreboard panel
-	var pw := 470.0
-	var ph := 84.0
-	var px := s.x * 0.5 - pw * 0.5
-	draw_style_box(sb_panel, Rect2(Vector2(px, 14.0), Vector2(pw, ph)))
+	var cx := s.x * 0.5
+	var pw := 700.0
+	var ph := 96.0
+	draw_style_box(sb_panel, Rect2(Vector2(cx - pw * 0.5, 10.0), Vector2(pw, ph)))
 
-	var home_name := "فريقي"
-	var away_name := "الخصم"
-	_text_at(home_name, Vector2(px + pw * 0.56, 66.0), pw * 0.38, 30, Color(0.78, 0.62, 1.0), font_bold)
-	_text_at(away_name, Vector2(px + pw * 0.06, 66.0), pw * 0.38, 30, Color(1.0, 0.55, 0.55), font_bold)
-	var score := "%s  :  %s" % [_ar(game.score_a), _ar(game.score_b)]
-	_text_at(score, Vector2(px + pw * 0.33, 70.0), pw * 0.34, 46, Color(1, 1, 1, 0.98), font_bold)
+	_text_at("فريقي", Vector2(cx + 80.0, 74.0), 250.0, 34, Color(0.80, 0.64, 1.0), font_bold, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text_at("الخصم", Vector2(cx - 330.0, 74.0), 250.0, 34, Color(1.0, 0.58, 0.58), font_bold, HORIZONTAL_ALIGNMENT_LEFT)
+	var score := "%s  -  %s" % [_ar(game.score_a), _ar(game.score_b)]
+	_text_at(score, Vector2(cx - 110.0, 80.0), 220.0, 50, Color(1, 1, 1, 0.98), font_bold)
 
 	# clock under the panel
 	var half_name := "الشوط الأول" if game.half == 1 else "الشوط التاني"
 	var mm := int(game.clock) / 60
 	var ss := int(game.clock) % 60
 	var tstr := "%02d:%02d" % [mm, ss]
-	_text_at("%s  %s" % [half_name, _ar(tstr)], Vector2(s.x * 0.5 - 200.0, 132.0), 400.0, 26, Color(0.90, 0.86, 1.0, 0.85), font_reg)
+	draw_style_box(sb_pill_dark, Rect2(Vector2(cx - 130.0, 110.0), Vector2(260.0, 42.0)))
+	_text_at("%s  %s" % [half_name, _ar(tstr)], Vector2(cx - 120.0, 140.0), 240.0, 24, Color(0.96, 0.93, 1.0, 0.95), font_reg)
 
-	# hint
-	_text_at("حرّك اللاعب بالجويستيك، وباص وشوت بالأزرار", Vector2(30.0, 52.0), 820.0, 24, Color(0.88, 0.84, 0.98, 0.70), font_reg)
+	# hint, tucked in the top-left corner
+	_text_at("جويستيك للحركة", Vector2(20.0, 44.0), 240.0, 20, Color(0.88, 0.84, 0.98, 0.65), font_reg)
 
 	# commentary
 	if commentary != "":
@@ -130,8 +131,8 @@ func _draw() -> void:
 		_text_center("ماتش جديد", restart_rect, 32, Color(0.15, 0.06, 0.02, 0.95), font_bold)
 
 
-func _text_at(txt: String, pos: Vector2, w: float, size: int, col: Color, f: Font) -> void:
-	draw_string(f, pos, txt, HORIZONTAL_ALIGNMENT_CENTER, w, size, col)
+func _text_at(txt: String, pos: Vector2, w: float, size: int, col: Color, f: Font, align := HORIZONTAL_ALIGNMENT_CENTER) -> void:
+	draw_string(f, pos, txt, align, w, size, col)
 
 
 func _text_center(txt: String, r: Rect2, size: int, col: Color, f: Font) -> void:
