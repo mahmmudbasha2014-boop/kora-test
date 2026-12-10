@@ -14,6 +14,10 @@ func _init() -> void:
 		tot[k] = [0.0, 0.0]
 	tot["poss"] = [0.0, 0.0]
 	var evc := {}
+	var dump := OS.get_environment("SIM_DUMP")
+	var df: FileAccess = null
+	if dump != "":
+		df = FileAccess.open(dump, FileAccess.WRITE)
 	var t0 := Time.get_ticks_msec()
 	for m in range(n):
 		seed(1000 + m)
@@ -30,6 +34,11 @@ func _init() -> void:
 				evc[k] = int(evc.get(k, 0)) + 1
 			g.events.clear()
 			steps += 1
+			if df != null and steps % 6 == 0:
+				var line := "%.2f|%d|%d|%.2f|%.2f|%s|%s" % [g.clock + float(g.half - 1) * g.half_seconds, g.score_a, g.score_b, g.bx, g.bz, g.banner.replace("|", " "), g.phase]
+				for pl in g.ps:
+					line += "|%.2f,%.2f" % [pl.x, pl.z]
+				df.store_line(line)
 		var s: Dictionary = g.stats()
 		print("MATCH %d  %d-%d  shots %s/%s  on %s/%s  corners %s/%s  offsides %s/%s  fouls %s/%s  cards %s+%s / %s+%s  pass%% %.0f/%.0f  poss %.0f/%.0f" % [
 			m + 1, s["goals"][0], s["goals"][1],
@@ -57,6 +66,8 @@ func _init() -> void:
 	print("poss%%      A %.1f  B %.1f" % [tot["poss"][0] / n, tot["poss"][1] / n])
 	print("events: ", evc)
 	print("offside flags: ", evc.get("offside", 0))
+	if df != null:
+		df.close()
 	quit()
 
 
