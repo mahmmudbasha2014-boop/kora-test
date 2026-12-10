@@ -88,6 +88,9 @@ var shoot_pressed := false
 var tackle_pressed := false
 var sprint := false
 var shoot_power := 1.0
+var pass_buf := 0.0
+var shoot_buf := 0.0
+var uvel := Vector2.ZERO
 var in_x := 0.0
 var in_z := 0.0
 
@@ -798,7 +801,7 @@ func step(dt: float) -> void:
 		poss[ps[last_touch].team] += dt
 
 	_update_control(dt)
-	_user_actions()
+	_user_actions(dt)
 	_ai_carrier(dt)
 	_update_targets()
 	_move_players(dt)
@@ -830,21 +833,31 @@ func _update_control(dt: float) -> void:
 	ctrl = sel
 
 
-func _user_actions() -> void:
+func _user_actions(dt: float) -> void:
+	pass_buf = maxf(0.0, pass_buf - dt)
+	shoot_buf = maxf(0.0, shoot_buf - dt)
 	if ai_team[A]:
 		shoot_pressed = false
 		pass_pressed = false
 		tackle_pressed = false
+		pass_buf = 0.0
+		shoot_buf = 0.0
 		return
 	if sel < 0:
 		return
+	# a press is remembered for 0.22s so it still fires if the ball arrives a moment later
 	if shoot_pressed:
 		shoot_pressed = false
-		if owner == sel:
-			shoot(sel, shoot_power)
+		shoot_buf = 0.22
 	if pass_pressed:
 		pass_pressed = false
-		if owner == sel:
+		pass_buf = 0.22
+	if owner == sel:
+		if shoot_buf > 0.0:
+			shoot_buf = 0.0
+			shoot(sel, shoot_power)
+		elif pass_buf > 0.0:
+			pass_buf = 0.0
 			do_pass(sel, in_x, in_z)
 
 
@@ -1085,12 +1098,18 @@ func _move_players(dt: float) -> void:
 			elif sprint:
 				mult = 1.30
 			var sp0 := p.speed * mult * stamina
+			var want := Vector2.ZERO
 			if ml > 0.05:
-				var v := m / ml * minf(ml, 1.0) * sp0
-				p.x = clampf(p.x + v.x * dt, -HALF_W + 0.6, HALF_W - 0.6)
-				p.z = clampf(p.z + v.y * dt, -HALF_L + 0.6, HALF_L - 0.6)
-				p.fx = m.x / ml
-				p.fz = m.y / ml
+				want = m / ml * minf(ml, 1.0) * sp0
+			# weight: accelerate toward the wanted velocity instead of snapping to it
+			var accel := 26.0 if want.length() > 0.1 else 34.0
+			uvel = uvel.move_toward(want, accel * dt)
+			if uvel.length() > 0.02:
+				p.x = clampf(p.x + uvel.x * dt, -HALF_W + 0.6, HALF_W - 0.6)
+				p.z = clampf(p.z + uvel.y * dt, -HALF_L + 0.6, HALF_L - 0.6)
+				var fl := uvel.length()
+				p.fx = uvel.x / fl
+				p.fz = uvel.y / fl
 		else:
 			var dx := p.tx - p.x
 			var dz := p.tz - p.z
