@@ -48,6 +48,7 @@ func _ready() -> void:
 	frames_max = int(OS.get_environment("GOAL_FRAMES_MAX"))
 	if frames_max < 10:
 		frames_max = 1200
+	game = M.new()
 	skip_steps = int(OS.get_environment("GOAL_SKIP_STEPS"))
 	if skip_steps > 0:
 		var sd := int(OS.get_environment("GOAL_SEED"))
@@ -57,7 +58,6 @@ func _ready() -> void:
 			_bot_drive()
 			game.step(1.0 / 60.0)
 		_handle_events()
-	game = M.new()
 	_build_environment()
 	_build_stadium()
 	_build_pitch()
@@ -90,32 +90,55 @@ func _box(size: Vector3, pos: Vector3, c: Color) -> MeshInstance3D:
 func _build_environment() -> void:
 	var env := Environment.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.04, 0.03, 0.12)
-	sky_mat.sky_horizon_color = Color(0.16, 0.09, 0.28)
-	sky_mat.ground_bottom_color = Color(0.03, 0.02, 0.06)
-	sky_mat.ground_horizon_color = Color(0.14, 0.08, 0.24)
-	sky_mat.sun_angle_max = 40.0
+	sky_mat.sky_top_color = Color(0.16, 0.40, 0.78)
+	sky_mat.sky_horizon_color = Color(0.72, 0.84, 0.95)
+	sky_mat.ground_bottom_color = Color(0.10, 0.16, 0.12)
+	sky_mat.ground_horizon_color = Color(0.55, 0.66, 0.72)
+	sky_mat.sun_angle_max = 22.0
+	sky_mat.sun_curve = 0.12
 	var sky := Sky.new()
 	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.0
+	env.ambient_light_sky_contribution = 0.55
+	env.ambient_light_energy = 0.55
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_exposure = 0.94
+	env.glow_enabled = true
+	env.glow_intensity = 0.22
+	env.glow_bloom = 0.05
+	env.glow_hdr_threshold = 1.05
+	env.ssao_enabled = false
+	env.fog_enabled = true
+	env.fog_light_color = Color(0.68, 0.80, 0.92)
+	env.fog_density = 0.00045
+	env.fog_sky_affect = 0.0
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 
+	# the sun: shadows are what give the pitch depth instead of a flat green sheet
 	var key := DirectionalLight3D.new()
-	key.rotation_degrees = Vector3(-58.0, -30.0, 0.0)
-	key.light_energy = 1.35
-	key.light_color = Color(1.0, 0.98, 0.94)
+	key.rotation_degrees = Vector3(-52.0, -34.0, 0.0)
+	key.light_energy = 1.42
+	key.light_color = Color(1.0, 0.97, 0.90)
+	key.light_angular_distance = 1.2
+	key.shadow_enabled = true
+	key.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	key.directional_shadow_max_distance = 150.0
+	key.directional_shadow_split_1 = 0.08
+	key.directional_shadow_split_2 = 0.22
+	key.directional_shadow_split_3 = 0.50
+	key.shadow_blur = 1.4
+	key.shadow_bias = 0.03
+	key.shadow_normal_bias = 1.2
 	add_child(key)
 
 	var fill := DirectionalLight3D.new()
-	fill.rotation_degrees = Vector3(-40.0, 150.0, 0.0)
-	fill.light_energy = 0.45
-	fill.light_color = Color(0.75, 0.80, 1.0)
+	fill.rotation_degrees = Vector3(-34.0, 150.0, 0.0)
+	fill.light_energy = 0.28
+	fill.light_color = Color(0.72, 0.80, 1.0)
 	add_child(fill)
 
 
@@ -204,14 +227,54 @@ func _build_stadium() -> void:
 			head.material_override = hm
 
 
+func _grass_material() -> ShaderMaterial:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode diffuse_burley, specular_schlick_ggx;
+
+varying vec3 wpos;
+
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+void vertex() {
+	wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	// mown stripes along the length of the pitch
+	float stripe = step(0.5, fract(wpos.z / 9.0));
+	vec3 light_green = vec3(0.118, 0.420, 0.152);
+	vec3 dark_green = vec3(0.086, 0.335, 0.116);
+	vec3 col = mix(light_green, dark_green, stripe);
+	// fine blade noise so the surface is not a flat fill
+	float n = hash(floor(wpos.xz * 7.0));
+	col *= 0.90 + 0.20 * n;
+	// worn, drier patches
+	float w = hash(floor(wpos.xz * 0.85));
+	col = mix(col, vec3(0.26, 0.36, 0.16), smoothstep(0.86, 1.0, w) * 0.16);
+	ALBEDO = col;
+	ROUGHNESS = 0.94;
+	SPECULAR = 0.12;
+}
+"""
+	var m := ShaderMaterial.new()
+	m.shader = sh
+	return m
+
 func _build_pitch() -> void:
-	var stripes := 14
 	var total := M.HALF_L * 2.0
-	var depth := total / float(stripes)
-	for i in range(stripes):
-		var z0 := -M.HALF_L + depth * float(i)
-		var c := Color(0.11, 0.46, 0.19) if i % 2 == 0 else Color(0.08, 0.38, 0.15)
-		_box(Vector3(M.HALF_W * 2.0, 0.12, depth), Vector3(0.0, -0.06, z0 + depth * 0.5), c)
+	var grass := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(M.HALF_W * 2.0 + 1.0, total + 1.0)
+	plane.subdivide_width = 1
+	plane.subdivide_depth = 1
+	grass.mesh = plane
+	grass.position = Vector3(0.0, 0.0, 0.0)
+	grass.material_override = _grass_material()
+	add_child(grass)
 
 	var line := Color(0.96, 0.97, 1.0)
 	var lw := 0.16
@@ -315,7 +378,7 @@ func _build_ball() -> void:
 
 func _build_camera() -> void:
 	cam = Camera3D.new()
-	cam.fov = 62.0
+	cam.fov = 58.0
 	cam.near = 0.3
 	cam.far = 420.0
 	cam.current = true
@@ -470,8 +533,10 @@ func _sync(delta: float) -> void:
 		ring.position = Vector3(cp.x, 0.03, cp.z)
 
 	if cam != null:
-		var target := Vector3(game.bx * 0.42, 11.5, clampf(game.bz - 17.5, -M.HALF_L + 2.0, M.HALF_L - 2.0))
-		var look := Vector3(game.bx * 0.62, 0.0, game.bz + 8.0)
+		var speed: float = sqrt(game.bvx * game.bvx + game.bvz * game.bvz)
+		var zoom: float = clampf(1.0 + speed * 0.012, 1.0, 1.18)
+		var target := Vector3(game.bx * 0.34, 9.6 * zoom, clampf(game.bz - 15.5, -M.HALF_L + 2.0, M.HALF_L - 2.0))
+		var look := Vector3(game.bx * 0.52, 1.1, game.bz + 13.0)
 		if delta > 0.0:
 			var k: float = clampf(delta * 5.0, 0.0, 1.0)
 			cam_pos = cam_pos.lerp(target, k)
