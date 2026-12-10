@@ -154,7 +154,7 @@ func _draw() -> void:
 
 	var name_w := pw * 0.36 - 24.0
 	_text_at("فريقي", Vector2(cx + pw * 0.14, top_y + 62.0), name_w, 32, Color(0.80, 0.64, 1.0), font_bold, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text_at("الخصم", Vector2(cx - pw * 0.50 + 24.0, top_y + 62.0), name_w, 32, Color(1.0, 0.58, 0.58), font_bold, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text_at("الخصم", Vector2(cx - pw * 0.50 + 40.0, top_y + 62.0), name_w - 16.0, 32, Color(1.0, 0.58, 0.58), font_bold, HORIZONTAL_ALIGNMENT_RIGHT)
 	var score := "%s  -  %s" % [_ar(game.score_a), _ar(game.score_b)]
 	_text_at(score, Vector2(cx - pw * 0.16, top_y + 68.0), pw * 0.32, 48, Color(1, 1, 1, 0.98), font_bold)
 
@@ -163,23 +163,33 @@ func _draw() -> void:
 	var mm := int(game.clock) / 60
 	var ss := int(game.clock) % 60
 	var tstr := "%02d:%02d" % [mm, ss]
-	var clock_txt := "%s  %s" % [half_name, _ar(tstr)]
-	var clock_w := font_reg.get_string_size(clock_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
-	var pill_w := clock_w * 1.12 + 64.0
+	# draw the half name and the clock as two separate strings so neither can be clipped
+	var time_txt := tstr
+	var w_name := font_reg.get_string_size(half_name, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var w_time := font_reg.get_string_size(time_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+	var gap := 34.0
+	var inner := w_name + gap + w_time
+	var pill_w := maxf(inner + 96.0, 320.0)
 	draw_style_box(sb_pill_dark, Rect2(Vector2(cx - pill_w * 0.5, top_y + ph + 6.0), Vector2(pill_w, 42.0)))
-	_text_at(clock_txt, Vector2(cx - pill_w * 0.5 + 4.0, top_y + ph + 36.0), pill_w - 8.0, 24, Color(0.96, 0.93, 1.0, 0.95), font_reg, HORIZONTAL_ALIGNMENT_CENTER)
+	var x_name := cx - inner * 0.5
+	draw_string(font_reg, Vector2(x_name, top_y + ph + 36.0), half_name, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 24, Color(0.96, 0.93, 1.0, 0.95))
+	draw_string(font_bold, Vector2(x_name + w_name + gap, top_y + ph + 37.0), time_txt, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 26, Color(1.0, 1.0, 1.0, 0.98))
 
 	# hint: below the clock pill, left of the safe area, on its own dark backing
 	var hint_txt := "جويستيك للحركة"
 	var hint_w := font_reg.get_string_size(hint_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x * 1.15
 	var hint_x := _safe_rect(s).position.x + MARGIN
-	var hint_y := top_y + ph + 56.0
+	var hint_y := top_y + ph + 102.0
 	draw_style_box(sb_pill_dark, Rect2(Vector2(hint_x, hint_y), Vector2(hint_w + 36.0, 34.0)))
 	_text_at(hint_txt, Vector2(hint_x + 18.0, hint_y + 25.0), hint_w, 20, Color(0.88, 0.84, 0.98, 0.85), font_reg, HORIZONTAL_ALIGNMENT_LEFT)
 
 	# commentary
 	if commentary != "":
-		_text_at(commentary, Vector2(s.x * 0.5 - 420.0, joy_c.y - JOY_R - 60.0), 840.0, 34, Color(1.0, 0.93, 0.55, 0.98), font_bold)
+		var com_w := font_bold.get_string_size(commentary, HORIZONTAL_ALIGNMENT_LEFT, -1, 26).x
+		var com_pill := com_w + 56.0
+		var com_y := top_y + ph + 54.0
+		draw_style_box(sb_pill_dark, Rect2(Vector2(cx - com_pill * 0.5, com_y), Vector2(com_pill, 40.0)))
+		draw_string(font_bold, Vector2(cx - com_w * 0.5, com_y + 28.0), commentary, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 26, Color(1.0, 0.93, 0.55, 0.98))
 
 	# banner
 	if game.banner != "" and not game.finished:
