@@ -31,6 +31,9 @@ var shots_dir := ""
 var shot_t := 0.0
 var shot_i := 0
 var frame_mode := false
+var sim_speed := 1
+var frames_max := 1200
+var skip_steps := 0
 var frame_i := 0
 var cam_look := Vector3.ZERO
 
@@ -39,6 +42,21 @@ func _ready() -> void:
 	autoplay = OS.get_environment("GOAL_AUTOPLAY") == "1"
 	shots_dir = OS.get_environment("GOAL_SHOTS_DIR")
 	frame_mode = OS.get_environment("GOAL_FRAMES") == "1"
+	sim_speed = int(OS.get_environment("GOAL_SIM_SPEED"))
+	if sim_speed < 1:
+		sim_speed = 1
+	frames_max = int(OS.get_environment("GOAL_FRAMES_MAX"))
+	if frames_max < 10:
+		frames_max = 1200
+	skip_steps = int(OS.get_environment("GOAL_SKIP_STEPS"))
+	if skip_steps > 0:
+		var sd := int(OS.get_environment("GOAL_SEED"))
+		if sd != 0:
+			seed(sd)
+		for _k in range(skip_steps):
+			_bot_drive()
+			game.step(1.0 / 60.0)
+		_handle_events()
 	game = M.new()
 	_build_environment()
 	_build_stadium()
@@ -358,10 +376,11 @@ func _build_hud() -> void:
 
 
 func _process(delta: float) -> void:
-	if autoplay:
-		_bot_drive()
-	game.step(delta)
-	_handle_events()
+	for _si in range(sim_speed):
+		if autoplay:
+			_bot_drive()
+		game.step(1.0 / 60.0)
+		_handle_events()
 	_sync(delta)
 	if commentary_t > 0.0:
 		commentary_t -= delta
@@ -491,10 +510,10 @@ func _capture(delta: float) -> void:
 		return
 	if frame_mode:
 		frame_i += 1
-		if frame_i % 2 == 0 and frame_i < 1200:
+		if frame_i % 2 == 0 and frame_i < frames_max:
 			var fi := get_viewport().get_texture().get_image()
 			if fi != null:
-				fi.save_png("%s/f_%04d.png" % [shots_dir, frame_i / 2])
+				fi.save_png("%s/f_%05d.png" % [shots_dir, frame_i / 2])
 		return
 	shot_t += delta
 	if shot_t >= 2.5 and shot_i < 8:
