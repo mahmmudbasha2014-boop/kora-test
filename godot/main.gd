@@ -156,9 +156,9 @@ func _build_stadium() -> void:
 	var first_y := 1.5
 	var seats: Array = []
 	var palette := [
-		Color(0.85, 0.25, 0.30), Color(0.25, 0.45, 0.90), Color(0.95, 0.85, 0.35),
-		Color(0.90, 0.90, 0.95), Color(0.30, 0.75, 0.45), Color(0.70, 0.35, 0.85),
-		Color(0.95, 0.55, 0.20), Color(0.22, 0.22, 0.30),
+		Color(0.26, 0.13, 0.15), Color(0.13, 0.18, 0.30), Color(0.28, 0.25, 0.16),
+		Color(0.24, 0.24, 0.27), Color(0.14, 0.24, 0.17), Color(0.22, 0.15, 0.26),
+		Color(0.30, 0.20, 0.12), Color(0.12, 0.12, 0.15),
 	]
 	for side in range(4):
 		for r in range(rows):
@@ -190,7 +190,7 @@ func _build_stadium() -> void:
 	crowd.transform_format = MultiMesh.TRANSFORM_3D
 	crowd.use_colors = true
 	var cm := BoxMesh.new()
-	cm.size = Vector3(0.42, 0.62, 0.42)
+	cm.size = Vector3(0.38, 0.52, 0.38)
 	crowd.mesh = cm
 	crowd.instance_count = seats.size()
 	for i in range(seats.size()):
@@ -202,6 +202,7 @@ func _build_stadium() -> void:
 	var crowd_mat := StandardMaterial3D.new()
 	crowd_mat.vertex_color_use_as_albedo = true
 	crowd_mat.roughness = 1.0
+	crowd_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 	mmi.material_override = crowd_mat
 	add_child(mmi)
 
@@ -335,12 +336,12 @@ func _build_pitch() -> void:
 		# penalty spot
 		var spot := MeshInstance3D.new()
 		var cyl := CylinderMesh.new()
-		cyl.top_radius = 0.22
-		cyl.bottom_radius = 0.22
-		cyl.height = 0.05
+		cyl.top_radius = 0.16
+		cyl.bottom_radius = 0.16
+		cyl.height = 0.03
 		spot.mesh = cyl
 		spot.position = Vector3(0.0, ly, gz - side * 11.0)
-		spot.material_override = _mat(line)
+		spot.material_override = _mat(Color(0.62, 0.66, 0.62))
 		add_child(spot)
 		# goal frame
 		_box(Vector3(0.12, M.GOAL_H, 0.12), Vector3(-M.GOAL_HALF, M.GOAL_H * 0.5, gz), line)
@@ -383,6 +384,7 @@ func _build_players() -> void:
 	bmat.emission = Color(0.55, 0.55, 0.60)
 	ball.material_override = bmat
 	add_child(ball)
+
 
 	ring = MeshInstance3D.new()
 	var cm := CylinderMesh.new()
@@ -563,8 +565,8 @@ func _sync(delta: float) -> void:
 	if cam != null:
 		var speed: float = sqrt(game.bvx * game.bvx + game.bvz * game.bvz)
 		var zoom: float = clampf(1.0 + speed * 0.012, 1.0, 1.18)
-		var target := Vector3(game.bx * 0.34, 9.6 * zoom, clampf(game.bz - 15.5, -M.HALF_L + 2.0, M.HALF_L - 2.0))
-		var look := Vector3(game.bx * 0.52, 1.1, game.bz + 13.0)
+		var target := Vector3(game.bx * 0.32, 10.6 * zoom, clampf(game.bz - 16.2, -M.HALF_L + 2.0, M.HALF_L - 2.0))
+		var look := Vector3(game.bx * 0.46, 0.8, game.bz + 13.5)
 		if delta > 0.0:
 			var k: float = clampf(delta * 5.0, 0.0, 1.0)
 			cam_pos = cam_pos.lerp(target, k)
