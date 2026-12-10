@@ -45,3 +45,14 @@
 - الحجم: APK كامل 57 ميجا (كل المعالجات) → 28.7 (arm64 debug) → 26.7 (release) → 25.8 بعد إعادة ضغط libgodot_android.so بـ7z (mx=9, fb=258, pass=10) وبناء الـzip يدوي (deflate خام) + zipalign + apksigner. حد الرفع عندنا 25 ميجا، فالحجم ده هو السقف العملي.
 - نتيجة: IN-GOAL-v2.1-arm64.apk، الحزمة app.mahmoud.goal، versionCode 2، minSdk 24، targetSdk 36.
 - ملاحظة: تحذير mipmap/themed_icon في الـbuild — أيقونة أندرويد 13+ ممكن تبان فاضية.
+
+## بناء الأندرويد اللي اشتغل فعلاً على الموبايل (2026-12-10)
+- المسار: Godot 4.7.2 + قالب Gradle الرسمي (Project > Install Android Build Template)، `gradle_build/use_gradle_build=true`، `gradle_build/compress_native_libraries=true`، arm64-v8a فقط، release.
+- المفتاح: مفتاح release خاص بالمشروع في `/home/sandbox/keys/goal-release.jks` (alias `goalrelease`، RSA 2048، صلاحية 25 سنة، SHA-256: 39cee928df7a7fd7414d8e69b377fe63159f31ad4c0aa533ab59a7153eb8f5a2). الباسورد في `/home/sandbox/keys/goal-release.pass` ومش بيتحفظ في الريبو (الحقل في export_presets.cfg فاضي عن قصد).
+- الترتيب الإلزامي: build بـAGP → `zipalign -f -p 4` → `apksigner sign` (v1+v2+v3، --min-sdk-version 29). ممنوع أي تعديل على الملف بعد التوقيع.
+- النسخة اللي اتثبتت: 25,938,514 بايت، md5 `f03e5ee7dd3b50efc02afd85263ad77c`.
+- ملاحظات فنية:
+  - مسار Godot القديم (non-gradle) كان بيطلّع APK ناقص فيه `res/mipmap-anydpi-v26/themed_icon.xml` مع إن `resources.arsc` بيشاور عليه — سبب كافي لرفض الحزمة. بناء Gradle بيبني الموارد بـaapt2 من الأول.
+  - سقف رفع الملفات عند الأداة 26,214,400 بايت، فالنسخة المضغوطة (24.7 MiB) هي السقف العملي.
+  - لو التطبيق القديم متسطب بتوقيع مختلف، شاومي بيقول «الحزمة تبدو غير صالحة» بدل رسالة تعارض التوقيع: لازم إلغاء تثبيت النسخة القديمة الأول.
+  - نسخة الـnative libs غير المضغوطة (extractNativeLibs=false) بتطلع ~74.7 ميجا ومش قابلة للتسليم بالسقف الحالي.
