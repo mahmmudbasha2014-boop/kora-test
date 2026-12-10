@@ -5,6 +5,8 @@ extends Control
 
 var game: RefCounted = null
 var commentary := ""
+var shoot_id := -1
+var shoot_press_ms := 0
 
 var font_reg: Font = null
 var font_bold: Font = null
@@ -220,16 +222,9 @@ func _text_center(txt: String, r: Rect2, size: int, col: Color, f: Font) -> void
 
 
 func _ar(v) -> String:
-	var s := str(v)
-	var out := ""
-	for i in range(s.length()):
-		var ch := s[i]
-		var idx := "0123456789".find(ch)
-		if idx >= 0:
-			out += "٠١٢٣٤٥٦٧٨٩"[idx]
-		else:
-			out += ch
-	return out
+	# Latin digits on purpose: the Tajawal bold face has no Arabic-Indic glyphs,
+	# so they rendered as empty diamonds on device.
+	return str(v)
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -267,10 +262,18 @@ func _press(pos: Vector2, id: int) -> void:
 			game.pass_pressed = true
 	elif shoot_rect.has_point(pos):
 		if game != null:
-			game.shoot_pressed = true
+			shoot_id = id
+			shoot_press_ms = Time.get_ticks_msec()
 
 
 func _release(id: int) -> void:
+	if id == shoot_id:
+		shoot_id = -1
+		if game != null:
+			# 0.62 for a tap, up to 1.35 for a full 0.55s hold
+			var held := float(Time.get_ticks_msec() - shoot_press_ms) / 1000.0
+			game.shoot_power = clampf(0.62 + 0.73 * clampf(held / 0.55, 0.0, 1.0), 0.62, 1.35)
+			game.shoot_pressed = true
 	if id == joy_id:
 		joy_id = -1
 		knob = Vector2.ZERO
@@ -288,4 +291,5 @@ func _set_joy(pos: Vector2) -> void:
 	if game != null:
 		game.in_x = v.x
 		game.in_z = -v.y
+		game.sprint = v.length() > 0.92
 	queue_redraw()
