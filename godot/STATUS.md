@@ -26,3 +26,22 @@
 - الأخطاء أقل من الواقع شوية (9 مقابل 11).
 - الرسم على الشاشة (main.gd) لسه نسخة ديسمبر — مش موصولة بـ v2.1.
 - مفيش فيديو ماتش كامل ولا تجربة على محاكي أندرويد لسه.
+
+## طريقة الرفع على GitHub (لأي وكيل بعد كده)
+- الرفع بيتم من واجهة الويب بحساب محمود (mahmmudbasha2014-boop) في ريبو kora-test، مسار godot/.
+- مفيش توكن ومفيش SSH key على الحساب: أي محاولة لإضافة مفتاح بتوقف على Confirm access وده مش مسموح نتعداه.
+- الطريق: صفحة /upload/main/godot → رفع الملفات → الكوميت. أداة الرفع بتحط رقم قبل اسم الملف (1-match.gd)، فالصح: احذف الملف القديم من /delete/main/godot/<file> وبعدين غيّر الاسم من صفحة /edit/main/godot/<file> (خانة File name) واحفظ.
+- بعد كل رفعة اتأكد إن محتوى الملف على GitHub مطابق للملف المحلي (md5).
+
+## تجربة التسلل (اتعملت واتلغت — الملف محفوظ في experiments/match_highline_variant.gd)
+- الفكرة: المهاجم يفضل عالي على خط الدفاع بدل ما يرجع يراقب، فالتسلل يظهر طبيعي.
+- النتيجة: التسلل طلع من 0.3 لـ 4.5–7 لكل فريق، بس التسديدات نزلت لـ9.5/10 والركنيات لـ1.5/2.5 (كانت 14.7/10 و4.7/5.7).
+- القرار: اترجعت لنسخة v2.1 (اللي على GitHub). الجاي: نموذج خط دفاع بيتقدم وينزل مع توقيت الكرة بدل ما المهاجم يفضل عالي ثابت.
+
+## بناء APK (اتعمل واتسلّم)
+- الأدوات: Android SDK في /home/sandbox/android (build-tools 34.0.0, platform 34, platform-tools)، JDK17 في /home/sandbox/jdk17، export templates 4.7.2 في ~/.local/share/godot/export_templates.
+- إعدادات Godot: export/android/android_sdk_path و export/android/java_sdk_path في ~/.config/godot/editor_settings-4.7.tres، ومفتاح debug في ~/.local/share/godot/keystores/debug.keystore.
+- التصدير: architectures/arm64-v8a فقط، release، exclude_filter="sfx/*" وبدون assets/experiments، وkeystore/release بيشاور على مفتاح الـdebug (باسورد android — مش سر، مفتاح تطوير).
+- الحجم: APK كامل 57 ميجا (كل المعالجات) → 28.7 (arm64 debug) → 26.7 (release) → 25.8 بعد إعادة ضغط libgodot_android.so بـ7z (mx=9, fb=258, pass=10) وبناء الـzip يدوي (deflate خام) + zipalign + apksigner. حد الرفع عندنا 25 ميجا، فالحجم ده هو السقف العملي.
+- نتيجة: IN-GOAL-v2.1-arm64.apk، الحزمة app.mahmoud.goal، versionCode 2، minSdk 24، targetSdk 36.
+- ملاحظة: تحذير mipmap/themed_icon في الـbuild — أيقونة أندرويد 13+ ممكن تبان فاضية.
