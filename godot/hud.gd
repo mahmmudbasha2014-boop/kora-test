@@ -1,5 +1,7 @@
 extends Control
 ## Touch HUD: scoreboard, clock, commentary, banner, virtual joystick, action buttons.
+## Layout is driven by this Control's own size (the real drawable area on the device),
+## inset by the OS safe area, so it lands inside the screen on any aspect ratio.
 
 var game: RefCounted = null
 var commentary := ""
@@ -7,7 +9,8 @@ var commentary := ""
 var font_reg: Font = null
 var font_bold: Font = null
 
-const JOY_R := 120.0
+const MARGIN := 22.0
+var JOY_R := 120.0
 var joy_c := Vector2(180, 540)
 var knob := Vector2.ZERO
 var joy_id := -1
@@ -15,17 +18,24 @@ var pass_rect := Rect2()
 var shoot_rect := Rect2()
 var restart_rect := Rect2()
 
+var _last_size := Vector2.ZERO
+var _logged := false
+
 var sb_pass: StyleBoxFlat
 var sb_shoot: StyleBoxFlat
 var sb_base: StyleBoxFlat
 var sb_knob: StyleBoxFlat
 var sb_panel: StyleBoxFlat
 var sb_pill_dark: StyleBoxFlat
+var sb_ring: StyleBoxFlat
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	if not resized.is_connected(_on_resized):
+		resized.connect(_on_resized)
 	if ResourceLoader.exists("res://Tajawal-Regular.ttf"):
 		font_reg = load("res://Tajawal-Regular.ttf")
 	if ResourceLoader.exists("res://Tajawal-Bold.ttf"):
@@ -35,13 +45,19 @@ func _ready() -> void:
 	if font_bold == null:
 		font_bold = font_reg
 
-	sb_pass = _pill(Color(0.55, 0.30, 0.95, 0.92), 34)
-	sb_shoot = _pill(Color(0.98, 0.78, 0.20, 0.95), 34)
-	sb_base = _pill(Color(0.16, 0.10, 0.28, 0.50), 120)
-	sb_knob = _pill(Color(0.88, 0.82, 1.0, 0.88), 60)
+	sb_pass = _pill(Color(0.55, 0.30, 0.95, 0.95), 34)
+	sb_shoot = _pill(Color(0.98, 0.78, 0.20, 0.97), 34)
+	sb_base = _pill(Color(0.16, 0.10, 0.28, 0.55), 120)
+	sb_knob = _pill(Color(0.88, 0.82, 1.0, 0.90), 60)
 	sb_panel = _pill(Color(0.07, 0.04, 0.14, 0.80), 18)
 	sb_pill_dark = _pill(Color(0.06, 0.03, 0.12, 0.94), 21)
+	sb_ring = _pill(Color(0.05, 0.02, 0.10, 0.45), 40)
 	_layout()
+
+
+func _on_resized() -> void:
+	_layout()
+	queue_redraw()
 
 
 func _pill(c: Color, r: int) -> StyleBoxFlat:
@@ -54,11 +70,52 @@ func _pill(c: Color, r: int) -> StyleBoxFlat:
 	return sb
 
 
+## The real drawing area in this Control's coordinates.
+func _view_size() -> Vector2:
+	var s := size
+	if s.x < 10.0 or s.y < 10.0:
+		s = get_viewport_rect().size
+	return s
+
+
+## Screen rect inside notches / gesture bars, converted to this Control's coordinates.
+func _safe_rect(s: Vector2) -> Rect2:
+	var win := Vector2(DisplayServer.window_get_size())
+	if win.x <= 0.0 or win.y <= 0.0:
+		return Rect2(Vector2.ZERO, s)
+	var sa := DisplayServer.get_display_safe_area()
+	if sa.size.x <= 0 or sa.size.y <= 0:
+		return Rect2(Vector2.ZERO, s)
+	var sx := s.x / win.x
+	var sy := s.y / win.y
+	var px := clampf(float(sa.position.x) * sx, 0.0, s.x * 0.15)
+	var py := clampf(float(sa.position.y) * sy, 0.0, s.y * 0.15)
+	var w := clampf(float(sa.size.x) * sx, s.x * 0.6, s.x - px)
+	var h := clampf(float(sa.size.y) * sy, s.y * 0.6, s.y - py)
+	return Rect2(Vector2(px, py), Vector2(w, h))
+
+
 func _layout() -> void:
-	var s := get_viewport_rect().size
-	joy_c = Vector2(180.0, s.y - 180.0)
-	pass_rect = Rect2(s.x - 470.0, s.y - 260.0, 190.0, 170.0)
-	shoot_rect = Rect2(s.x - 260.0, s.y - 175.0, 220.0, 175.0)
+	var s := _view_size()
+	if s.x < 10.0:
+		return
+	var sa := _safe_rect(s)
+	var left := sa.position.x + MARGIN
+	var right := sa.position.x + sa.size.x - MARGIN
+	var top := sa.position.y + MARGIN
+	var bottom := sa.position.y + sa.size.y - MARGIN
+	var short := minf(s.x, s.y)
+	JOY_R = clampf(short * 0.155, 78.0, 128.0)
+	joy_c = Vector2(left + JOY_R + 8.0, bottom - JOY_R - 8.0)
+	var btn := clampf(short * 0.20, 110.0, 175.0)
+	shoot_rect = Rect2(right - btn, bottom - btn, btn, btn)
+	pass_rect = Rect2(right - btn - btn * 0.92, bottom - btn * 1.45, btn * 0.88, btn * 0.88)
+	_last_size = s
+	if not _logged:
+		_logged = true
+		print("[hud] size=", s, " control=", size, " window=", DisplayServer.window_get_size(),
+			" viewport_rect=", get_viewport_rect().size, " safe=", DisplayServer.get_display_safe_area(),
+			" joy=", joy_c, " shoot=", shoot_rect, " pass=", pass_rect)
 
 
 func refresh() -> void:
@@ -66,51 +123,63 @@ func refresh() -> void:
 
 
 func _draw() -> void:
-	var s := get_viewport_rect().size
+	var s := _view_size()
 	if s.x < 10.0:
 		return
-	if joy_c.y < s.y * 0.5:
+	if s != _last_size:
 		_layout()
 
 	# joystick
 	draw_style_box(sb_base, Rect2(joy_c - Vector2(JOY_R, JOY_R), Vector2(JOY_R * 2.0, JOY_R * 2.0)))
 	var kp := joy_c + knob * JOY_R
-	draw_style_box(sb_knob, Rect2(kp - Vector2(48, 48), Vector2(96, 96)))
+	draw_style_box(sb_knob, Rect2(kp - Vector2(JOY_R * 0.36, JOY_R * 0.36), Vector2(JOY_R * 0.72, JOY_R * 0.72)))
 
-	# action buttons
+	# action buttons (dark ring first so they read against the pitch)
+	draw_style_box(sb_ring, pass_rect.grow(7.0))
+	draw_style_box(sb_ring, shoot_rect.grow(7.0))
 	draw_style_box(sb_pass, pass_rect)
 	draw_style_box(sb_shoot, shoot_rect)
-	_text_center("باص", pass_rect, 40, Color(1, 1, 1, 0.95), font_bold)
-	_text_center("شوت", shoot_rect, 44, Color(0.15, 0.06, 0.02, 0.95), font_bold)
+	_text_center("باص", pass_rect, int(pass_rect.size.y * 0.30), Color(1, 1, 1, 0.97), font_bold)
+	_text_center("شوت", shoot_rect, int(shoot_rect.size.y * 0.32), Color(0.15, 0.06, 0.02, 0.97), font_bold)
 
 	if game == null:
 		return
 
 	# scoreboard panel
 	var cx := s.x * 0.5
-	var pw := 700.0
-	var ph := 96.0
-	draw_style_box(sb_panel, Rect2(Vector2(cx - pw * 0.5, 10.0), Vector2(pw, ph)))
+	var pw := clampf(s.x * 0.55, 520.0, 720.0)
+	var ph := 92.0
+	var top_y := _safe_rect(s).position.y + 10.0
+	draw_style_box(sb_panel, Rect2(Vector2(cx - pw * 0.5, top_y), Vector2(pw, ph)))
 
-	_text_at("فريقي", Vector2(cx + 80.0, 74.0), 250.0, 34, Color(0.80, 0.64, 1.0), font_bold, HORIZONTAL_ALIGNMENT_RIGHT)
-	_text_at("الخصم", Vector2(cx - 330.0, 74.0), 250.0, 34, Color(1.0, 0.58, 0.58), font_bold, HORIZONTAL_ALIGNMENT_LEFT)
+	var name_w := pw * 0.36 - 24.0
+	_text_at("فريقي", Vector2(cx + pw * 0.14, top_y + 62.0), name_w, 32, Color(0.80, 0.64, 1.0), font_bold, HORIZONTAL_ALIGNMENT_RIGHT)
+	_text_at("الخصم", Vector2(cx - pw * 0.50 + 24.0, top_y + 62.0), name_w, 32, Color(1.0, 0.58, 0.58), font_bold, HORIZONTAL_ALIGNMENT_RIGHT)
 	var score := "%s  -  %s" % [_ar(game.score_a), _ar(game.score_b)]
-	_text_at(score, Vector2(cx - 110.0, 80.0), 220.0, 50, Color(1, 1, 1, 0.98), font_bold)
+	_text_at(score, Vector2(cx - pw * 0.16, top_y + 68.0), pw * 0.32, 48, Color(1, 1, 1, 0.98), font_bold)
 
 	# clock under the panel
 	var half_name := "الشوط الأول" if game.half == 1 else "الشوط التاني"
 	var mm := int(game.clock) / 60
 	var ss := int(game.clock) % 60
 	var tstr := "%02d:%02d" % [mm, ss]
-	draw_style_box(sb_pill_dark, Rect2(Vector2(cx - 130.0, 110.0), Vector2(260.0, 42.0)))
-	_text_at("%s  %s" % [half_name, _ar(tstr)], Vector2(cx - 120.0, 140.0), 240.0, 24, Color(0.96, 0.93, 1.0, 0.95), font_reg)
+	var clock_txt := "%s  %s" % [half_name, _ar(tstr)]
+	var clock_w := font_reg.get_string_size(clock_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x
+	var pill_w := clock_w * 1.12 + 64.0
+	draw_style_box(sb_pill_dark, Rect2(Vector2(cx - pill_w * 0.5, top_y + ph + 6.0), Vector2(pill_w, 42.0)))
+	_text_at(clock_txt, Vector2(cx - pill_w * 0.5 + 4.0, top_y + ph + 36.0), pill_w - 8.0, 24, Color(0.96, 0.93, 1.0, 0.95), font_reg, HORIZONTAL_ALIGNMENT_CENTER)
 
-	# hint, tucked in the top-left corner
-	_text_at("جويستيك للحركة", Vector2(20.0, 44.0), 240.0, 20, Color(0.88, 0.84, 0.98, 0.65), font_reg)
+	# hint: below the clock pill, left of the safe area, on its own dark backing
+	var hint_txt := "جويستيك للحركة"
+	var hint_w := font_reg.get_string_size(hint_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 20).x * 1.15
+	var hint_x := _safe_rect(s).position.x + MARGIN
+	var hint_y := top_y + ph + 56.0
+	draw_style_box(sb_pill_dark, Rect2(Vector2(hint_x, hint_y), Vector2(hint_w + 36.0, 34.0)))
+	_text_at(hint_txt, Vector2(hint_x + 18.0, hint_y + 25.0), hint_w, 20, Color(0.88, 0.84, 0.98, 0.85), font_reg, HORIZONTAL_ALIGNMENT_LEFT)
 
 	# commentary
 	if commentary != "":
-		_text_at(commentary, Vector2(s.x * 0.5 - 420.0, s.y - 300.0), 840.0, 34, Color(1.0, 0.93, 0.55, 0.98), font_bold)
+		_text_at(commentary, Vector2(s.x * 0.5 - 420.0, joy_c.y - JOY_R - 60.0), 840.0, 34, Color(1.0, 0.93, 0.55, 0.98), font_bold)
 
 	# banner
 	if game.banner != "" and not game.finished:
@@ -118,7 +187,7 @@ func _draw() -> void:
 
 	# full time result panel
 	if game.finished:
-		var rw := 640.0
+		var rw := clampf(s.x * 0.6, 560.0, 700.0)
 		var rh := 320.0
 		var rx := s.x * 0.5 - rw * 0.5
 		var ry := s.y * 0.5 - rh * 0.5
@@ -180,7 +249,7 @@ func _press(pos: Vector2, id: int) -> void:
 			commentary = ""
 			queue_redraw()
 		return
-	if pos.distance_to(joy_c) < JOY_R * 1.4:
+	if pos.distance_to(joy_c) < JOY_R * 1.6:
 		joy_id = id
 		_set_joy(pos)
 	elif pass_rect.has_point(pos):
