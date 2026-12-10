@@ -227,11 +227,13 @@ func _build_stadium() -> void:
 			head.material_override = hm
 
 
-func _grass_material() -> ShaderMaterial:
+func _grass_material(tint: float) -> ShaderMaterial:
 	var sh := Shader.new()
 	sh.code = """
 shader_type spatial;
 render_mode diffuse_burley, specular_schlick_ggx;
+
+uniform float tint = 1.0;
 
 varying vec3 wpos;
 
@@ -255,13 +257,14 @@ void fragment() {
 	// worn, drier patches
 	float w = hash(floor(wpos.xz * 0.85));
 	col = mix(col, vec3(0.26, 0.36, 0.16), smoothstep(0.86, 1.0, w) * 0.16);
-	ALBEDO = col;
+	ALBEDO = col * tint;
 	ROUGHNESS = 0.94;
 	SPECULAR = 0.12;
 }
 """
 	var m := ShaderMaterial.new()
 	m.shader = sh
+	m.set_shader_parameter("tint", tint)
 	return m
 
 func _build_pitch() -> void:
@@ -273,8 +276,33 @@ func _build_pitch() -> void:
 	plane.subdivide_depth = 1
 	grass.mesh = plane
 	grass.position = Vector3(0.0, 0.0, 0.0)
-	grass.material_override = _grass_material()
+	grass.material_override = _grass_material(1.0)
 	add_child(grass)
+
+	# grass apron running out to the stands, so the pitch never ends on a grey void
+	var apron := MeshInstance3D.new()
+	var ap := PlaneMesh.new()
+	ap.size = Vector2(248.0, 330.0)
+	apron.mesh = ap
+	apron.position = Vector3(0.0, -0.02, 0.0)
+	apron.material_override = _grass_material(0.82)
+	add_child(apron)
+
+	# advertising boards around the touchlines and behind both goals
+	var board_cols := [Color(0.10, 0.24, 0.62), Color(0.78, 0.13, 0.15), Color(0.92, 0.92, 0.94), Color(0.12, 0.55, 0.30)]
+	var board_h := 1.15
+	var bx := M.HALF_W + 4.0
+	var bz := M.HALF_L + 5.0
+	for side in [-1.0, 1.0]:
+		var seg := 8.0
+		var n := int((M.HALF_L * 2.0 + 8.0) / seg)
+		for i in range(n):
+			var z0: float = -M.HALF_L - 4.0 + seg * float(i) + seg * 0.5
+			_box(Vector3(0.25, board_h, seg - 0.12), Vector3(side * bx, board_h * 0.5, z0), board_cols[i % board_cols.size()])
+		var n2 := int((M.HALF_W * 2.0 + 8.0) / seg)
+		for i in range(n2):
+			var x0: float = -M.HALF_W - 4.0 + seg * float(i) + seg * 0.5
+			_box(Vector3(seg - 0.12, board_h, 0.25), Vector3(x0, board_h * 0.5, side * bz), board_cols[(i + 2) % board_cols.size()])
 
 	var line := Color(0.96, 0.97, 1.0)
 	var lw := 0.16
