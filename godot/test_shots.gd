@@ -26,8 +26,8 @@ func _init() -> void:
 			print("SUMMARY harness_error=1 (no player on team A)")
 			quit(2)
 			return
-		// A fresh match starts on a kickoff, and the restart overwrites the ball. Wait for open play,
-		// otherwise every "shot" is a kickoff, which is exactly what the first version of this test did.
+		# A fresh match starts on a kickoff, and the restart overwrites the ball. Wait for open play,
+		# otherwise every "shot" is a kickoff, which is exactly what the first version of this test did.
 		var guard := 0
 		while g.phase != "play" and guard < 1200:
 			g.step(1.0 / 60.0)
