@@ -25,3 +25,5 @@ jobs:
           GODOT="$HOME/godot/godot"
           [ -x "$GODOT" ] || GODOT=$(ls "$HOME"/godot/Godot_v* | head -1)
           "$GODOT" --headless --path . --script res://test_career.gd 2>&1 | tail -40
+          echo "== the career screen"
+          "$GODOT" --headless --path . --script res://test_career_ui.gd 2>&1 | tail -30
