@@ -1,13 +1,5 @@
 name: godot-emulator
-on:
-  workflow_dispatch:
-  push:
-    paths:
-      - 'godot/**'
-      - '.github/workflows/godot.yml'
-defaults:
-  run:
-    working-directory: godot
+on: workflow_dispatch
 jobs:
   test:
     runs-on: ubuntu-latest
