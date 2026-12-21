@@ -9,7 +9,7 @@
 set -uo pipefail
 PKG=app.mahmoud.goal
 APK=${APK:-build/goal-ci.apk}
-PLAY=${PLAY:-330}
+PLAY=${PLAY:-1150}
 TESTS=0; APP_FAIL=0; HARNESS_ERROR=0
 : > result.txt
 pass() { TESTS=$((TESTS+1)); echo "CHECK $1 PASS: $2" >> result.txt; }
@@ -70,7 +70,8 @@ while :; do
     4) adb shell input tap $PX $PY ;;
     5) adb shell input swipe $JX $JY $((JX+LW*10/100)) $((JY-LH*10/100)) 700 ;;
   esac
-  if [ "$PART2" = "0" ] && [ "$EL" -ge 178 ]; then
+  # the second part covers the end of the match, so the video has the kickoff and the final whistle
+  if [ "$PART2" = "0" ] && [ "$EL" -ge $((PLAY - 180)) ]; then
     PART2=1
     adb shell screenrecord --time-limit 175 --bit-rate 4000000 /sdcard/part2.mp4 >> record.log 2>&1 &
   fi
