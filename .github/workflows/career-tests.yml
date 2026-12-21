@@ -27,5 +27,7 @@ jobs:
           "$GODOT" --headless --path . --script res://test_career.gd 2>&1 | tail -40
           echo "== the career screen"
           "$GODOT" --headless --path . --script res://test_career_ui.gd 2>&1 | tail -30
+          echo "== fifty shots at goal"
+          timeout 300 "$GODOT" --headless --path . --script res://test_shots.gd 2>&1 | tail -10
           echo "== the way into the league from the match screen"
           timeout 240 "$GODOT" --headless --path . --script res://test_career_entry.gd 2>&1 | tail -60
