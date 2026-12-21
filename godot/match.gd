@@ -1287,8 +1287,16 @@ func _pickup(_dt: float) -> void:
 		var d := _dist(p.x, p.z, bx, bz)
 		if d > r:
 			continue
-		if speed > 15.0 and not (p.role == GK and kdive_t[p.team] > 0.0):
-			continue
+		# A keeper catching a live shot is a save, and a save needs the same one roll as a dive:
+		# without this the keeper's reach alone made every on-target shot a save.
+		if p.role == GK and pend_shot_team >= 0 and pend_shot_team != p.team and now - pend_shot_t < 6.0:
+			if keeper_tried:
+				continue
+			keeper_tried = true
+			var lateral := absf(bx - p.x)
+			var diff2 := clampf(lateral / GOAL_HALF, 0.0, 1.0)
+			if randf() >= (0.78 - 0.30 * diff2):
+				continue
 		if d < bd:
 			bd = d
 			best = i
