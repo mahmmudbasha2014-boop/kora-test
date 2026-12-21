@@ -28,4 +28,4 @@ jobs:
           echo "== the career screen"
           "$GODOT" --headless --path . --script res://test_career_ui.gd 2>&1 | tail -30
           echo "== the way into the league from the match screen"
-          timeout 240 "$GODOT" --headless --path . --script res://test_career_entry.gd 2>&1 | tail -20
+          timeout 240 "$GODOT" --headless --path . --script res://test_career_entry.gd 2>&1 | tail -60

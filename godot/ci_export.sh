@@ -23,15 +23,17 @@ TPL="$HOME/.local/share/godot/export_templates/4.7.2.stable"
 echo "templates: $(ls "$TPL" 2>/dev/null | tr '\n' ' ')"
 # Install the Android build template by hand: `--install-android-build-template` is what the docs
 # say, but it hung headless here. android_source.zip is the same payload the editor unpacks.
-if [ ! -f android/build.gradle ]; then
+if [ ! -f android/build/build.gradle ]; then
   rm -rf /tmp/tplx && mkdir -p /tmp/tplx
   unzip -o -q "$TPL/android_source.zip" -d /tmp/tplx || { echo "no android_source.zip in the templates"; exit 1; }
-  if [ -d /tmp/tplx/android ]; then cp -a /tmp/tplx/android ./android; else mkdir -p android && cp -a /tmp/tplx/. ./android/; fi
+  # The editor looks for res://android/build/build.gradle (export_plugin.cpp, has_valid_export_configuration),
+  # so the template belongs in android/build/, not android/.
+  mkdir -p android/build
+  if [ -d /tmp/tplx/android ]; then cp -a /tmp/tplx/android/. ./android/build/; else cp -a /tmp/tplx/. ./android/build/; fi
 fi
-# Godot marks an installed template with android/.build_version; the zip has no dotfile, so write it,
-# and treat build.gradle as the real marker (there is no android/build dir until gradle runs).
-[ -f android/build.gradle ] || { echo "the android build template is still missing"; ls -la android 2>/dev/null; exit 1; }
+# build.gradle under android/build is exactly what the editor checks before it will export.
+[ -f android/build/build.gradle ] || { echo "the android build template is still missing"; ls -la android android/build 2>/dev/null; exit 1; }
 printf '%s' "$(cat "$TPL/version.txt" 2>/dev/null | tr -d '\n')" > android/.build_version
-echo "android template: $(ls android | tr '\n' ' ')"
+echo "android template: $(ls android/build | tr '\n' ' ')"
 timeout 1500 "$GODOT" --headless --path . --export-debug "Android" build/goal-ci.apk 2>&1 | grep -viE '^\[|first_scan|update_scripts|reimport|ADDING' | tail -20
 ls -l build/goal-ci.apk
