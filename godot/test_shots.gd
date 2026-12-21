@@ -12,6 +12,9 @@ func _init() -> void:
 	var on := 0
 	var blocked := 0
 	var woodwork := 0
+	var ev := {}
+	var tally := func(k: String) -> void:
+		ev[k] = int(ev.get(k, 0)) + 1
 	for i in range(n):
 		var g = M.new()
 		var idx := -1
@@ -41,6 +44,8 @@ func _init() -> void:
 			close = minf(close, absf(g.bz - g.goal_z(p.team)))
 			if g.score_a + g.score_b > before:
 				break
+		for e in g.events:
+			tally.call(String(e))
 		if g.score_a + g.score_b > before:
 			goals += 1
 		elif close < 1.2:
@@ -50,6 +55,7 @@ func _init() -> void:
 	print("shots=%d on_target=%d goals=%d stopped_near_the_line=%d never_reached=%d" % [n, on, goals, woodwork, blocked])
 	var rate := float(goals) / float(n)
 	print("goal rate per shot = %.2f" % rate)
+	print("events: %s" % str(ev))
 	if goals == 0:
 		print("SUMMARY shots=%d goals=0 FAIL: not one of %d shots went in" % [n, n])
 		quit(1)
