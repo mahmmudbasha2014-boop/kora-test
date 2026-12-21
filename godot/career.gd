@@ -12,6 +12,9 @@ var fixtures: Array = []          # {round, a, b, ga, gb, played}
 var player_team := 0
 var round := 1
 var rounds := 7
+## Relative strength per team, used only for the fixtures the player is not playing.
+var strength: Array = [1.0, 0.95, 0.9, 0.75, 0.7, 0.65, 0.55, 0.45]
+var rng := RandomNumberGenerator.new()
 
 func _init(names: Array = TEAM_NAMES) -> void:
 	teams = names.duplicate()
@@ -128,6 +131,48 @@ func champion() -> int:
 	if not is_season_over():
 		return -1
 	return int(table()[0]["team"])
+
+# ---------- the other fixtures ----------
+
+## A quick, honest result for a match the player is not playing: goals drawn around the strength gap.
+## The full engine takes about half a minute per match, so simulating seven rounds with it is not
+## something a career screen can wait for.
+func simulate_fixture(f: Dictionary) -> Array:
+	var a: int = int(f["a"])
+	var b: int = int(f["b"])
+	var sa: float = float(strength[a]) if a < strength.size() else 0.7
+	var sb: float = float(strength[b]) if b < strength.size() else 0.7
+	var home_edge := 0.15
+	var lam_a: float = clampf(1.35 * (sa / max(0.2, sb)) + home_edge, 0.25, 3.5)
+	var lam_b: float = clampf(1.15 * (sb / max(0.2, sa)), 0.2, 3.5)
+	return [_poisson(lam_a), _poisson(lam_b)]
+
+func _poisson(lam: float) -> int:
+	# Knuth's method: small lambdas, no tables, good enough for a scoreline
+	var l: float = exp(-lam)
+	var k := 0
+	var p := 1.0
+	while true:
+		k += 1
+		p *= rng.randf()
+		if p <= l:
+			return k - 1
+	return 0
+
+## Settles a whole round: the player's own match comes from the caller, the rest are simulated.
+func play_round(player_goals: int, opponent_goals: int) -> void:
+	var list := fixtures_for_round(round)
+	for f in list:
+		var is_player: bool = int(f["a"]) == player_team or int(f["b"]) == player_team
+		if is_player:
+			if int(f["a"]) == player_team:
+				record(f, player_goals, opponent_goals)
+			else:
+				record(f, opponent_goals, player_goals)
+		else:
+			var r := simulate_fixture(f)
+			record(f, int(r[0]), int(r[1]))
+	advance()
 
 # ---------- saving between matches ----------
 

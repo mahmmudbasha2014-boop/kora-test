@@ -93,5 +93,30 @@ func _init() -> void:
 	ok(same, "the table is identical after a save and a load")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 
+
+	# a whole season through play_round: the player's results come from the caller, the rest simulated
+	var c5 = C.new()
+	c5.player_team = 0
+	c5.rng.seed = 12345
+	for r in range(1, c5.rounds + 1):
+		c5.play_round(2, 1)
+	ok(c5.is_season_over(), "play_round settles every fixture in every round")
+	var t5: Array = c5.table()
+	var played5 := 0
+	var goals5 := 0
+	for row in t5:
+		played5 += int(row["played"])
+		goals5 += int(row["gf"])
+	ok(played5 == 56, "56 team-matches played, got %d" % played5)
+	var avg: float = float(goals5) / 28.0
+	ok(avg > 1.0 and avg < 6.0, "goals per match look like football: %.2f" % avg)
+	var player_row := {}
+	for row in t5:
+		if int(row["team"]) == 0:
+			player_row = row
+	ok(int(player_row["won"]) == 7, "the player won all seven with 2-1 results, got %d" % int(player_row["won"]))
+	ok(int(player_row["pts"]) == 21, "seven wins is 21 points, got %d" % int(player_row["pts"]))
+	ok(c5.champion() == 0, "the team that won every match is champion")
+
 	print("SUMMARY checks=%d fails=%d" % [checks, fails])
 	quit(1 if fails > 0 else 0)
