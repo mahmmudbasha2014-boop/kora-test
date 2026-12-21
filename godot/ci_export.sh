@@ -15,10 +15,20 @@ sed -i "s|^keystore/debug=.*|keystore/debug=\"$PWD/build/ci.jks\"|" export_prese
 sed -i "s|^keystore/debug_user=.*|keystore/debug_user=\"ci\"|" export_presets.cfg
 sed -i "s|^keystore/debug_password=.*|keystore/debug_password=\"cipass123\"|" export_presets.cfg
 
-"$GODOT" --headless --path . --quit 2>&1 | tail -3 || true
-# The Android export needs the build template inside the project; without it the export fails with
-# "Android build template not installed in the project" (run 50859474133).
-"$GODOT" --headless --path . --install-android-build-template 2>&1 | tail -5 || true
-[ -d android/build ] || { echo "the android build template is still missing"; exit 1; }
-"$GODOT" --headless --path . --export-debug "Android" build/goal-ci.apk 2>&1 | grep -viE '^\[|first_scan|update_scripts|reimport|ADDING' | tail -15
+# The first run imports the project. Bounded, because an import that hangs used to eat the whole
+# job (run 50859998893 was cancelled after 60 minutes inside this step with no log at all).
+timeout 300 "$GODOT" --headless --path . --quit 2>&1 | tail -3 || echo "import timed out or exited $?"
+
+TPL="$HOME/.local/share/godot/export_templates/4.7.2.stable"
+echo "templates: $(ls "$TPL" 2>/dev/null | tr '\n' ' ')"
+# Install the Android build template by hand: `--install-android-build-template` is what the docs
+# say, but it hung headless here. android_source.zip is the same payload the editor unpacks.
+if [ ! -d android/build ]; then
+  rm -rf /tmp/tplx && mkdir -p /tmp/tplx
+  unzip -o -q "$TPL/android_source.zip" -d /tmp/tplx || { echo "no android_source.zip in the templates"; exit 1; }
+  if [ -d /tmp/tplx/android ]; then cp -a /tmp/tplx/android ./android; else mkdir -p android && cp -a /tmp/tplx/. ./android/; fi
+fi
+[ -d android/build ] || { echo "the android build template is still missing"; ls -la android 2>/dev/null; exit 1; }
+echo "android template: $(ls android | tr '\n' ' ')"
+timeout 1500 "$GODOT" --headless --path . --export-debug "Android" build/goal-ci.apk 2>&1 | grep -viE '^\[|first_scan|update_scripts|reimport|ADDING' | tail -20
 ls -l build/goal-ci.apk

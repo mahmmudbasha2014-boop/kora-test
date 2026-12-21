@@ -28,6 +28,7 @@ jobs:
         if: steps.godotcache.outputs.cache-hit != 'true'
         run: bash get_godot.sh
       - name: Export the apk
+        timeout-minutes: 30
         run: |
           chmod +x ci_export.sh emulator_fullmatch.sh
           bash ci_export.sh
@@ -39,7 +40,7 @@ jobs:
           arch: x86_64
           profile: pixel_5
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
-          script: bash emulator_fullmatch.sh
+          script: cd godot && bash emulator_fullmatch.sh
       - uses: actions/upload-artifact@v4
         if: always()
         with:
