@@ -49,9 +49,12 @@ SX=$((LW*1186/1280)); SY=$((LH*626/720))
 PX=$((LW*1045/1280)); PY=$((LH*553/720))
 note "joystick ($JX,$JY) shoot ($SX,$SY) pass ($PX,$PY) (source: the hud's own line, scaled from 1280x720)"
 
-adb shell screenrecord --time-limit $((PLAY+20)) --bit-rate 3000000 /sdcard/fullmatch.mp4 > record.log 2>&1 &
-REC=$!
+# screenrecord refuses more than 180 s per file ("Time limit 350s outside acceptable range [1,180]"),
+# so the match is recorded as two parts and joined afterwards.
+adb shell rm -f /sdcard/part1.mp4 /sdcard/part2.mp4 >/dev/null 2>&1
+adb shell screenrecord --time-limit 175 --bit-rate 4000000 /sdcard/part1.mp4 > record.log 2>&1 &
 sleep 2
+PART2=0
 
 START=$(date +%s)
 ROUND=0
@@ -67,6 +70,10 @@ while :; do
     4) adb shell input tap $PX $PY ;;
     5) adb shell input swipe $JX $JY $((JX+LW*10/100)) $((JY-LH*10/100)) 700 ;;
   esac
+  if [ "$PART2" = "0" ] && [ "$EL" -ge 178 ]; then
+    PART2=1
+    adb shell screenrecord --time-limit 175 --bit-rate 4000000 /sdcard/part2.mp4 >> record.log 2>&1 &
+  fi
   if [ $((EL % 30)) -lt 2 ]; then
     adb exec-out screencap -p > "screen-${EL}s.png"
     note "t=${EL}s frame $(wc -c < "screen-${EL}s.png") bytes (source: adb exec-out screencap)"
@@ -75,8 +82,18 @@ while :; do
   sleep 1
 done
 
-wait $REC 2>/dev/null || true
-adb pull /sdcard/fullmatch.mp4 fullmatch.mp4 >/dev/null 2>&1 || true
+sleep 3
+adb pull /sdcard/part1.mp4 part1.mp4 >/dev/null 2>&1 || true
+adb pull /sdcard/part2.mp4 part2.mp4 >/dev/null 2>&1 || true
+: > parts.txt
+[ -s part1.mp4 ] && echo "file part1.mp4" >> parts.txt
+[ -s part2.mp4 ] && echo "file part2.mp4" >> parts.txt
+if [ -s parts.txt ]; then
+  ffmpeg -y -f concat -safe 0 -i parts.txt -c copy fullmatch.mp4 > ffmpeg.log 2>&1 || cp part1.mp4 fullmatch.mp4
+else
+  : > fullmatch.mp4
+fi
+note "recording parts: $(wc -c < part1.mp4 2>/dev/null | tr -dc '0-9') + $(wc -c < part2.mp4 2>/dev/null | tr -dc '0-9') bytes (source: the pulled files)"
 VB=$(wc -c < fullmatch.mp4 2>/dev/null | tr -dc '0-9'); note "video [fullmatch.mp4] ${VB:-0} bytes (source: adb pull /sdcard/fullmatch.mp4)"; note "screenrecord said: $(tail -3 record.log 2>/dev/null | tr '\n' ' ')"
 
 alive && pass 3 "the app is still running after ${PLAY} s of play" || bad 3 "the app died during the match"
