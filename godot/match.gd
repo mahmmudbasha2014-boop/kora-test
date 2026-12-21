@@ -438,7 +438,7 @@ func shoot(idx: int, power: float = 1.0) -> void:
 	var d := _dist(p.x, p.z, 0.0, gz)
 	if d < 1.0:
 		return
-	var spread := 5.40 + d * 0.40
+	var spread := 1.10 + d * 0.09
 	var aim_x := clampf(p.x * 0.12 + (randf() - 0.5) * 2.0 * spread, -GOAL_HALF - 2.2, GOAL_HALF + 2.2)
 	var sp := (20.0 + randf() * 4.0) * clampf(power, 0.6, 1.35)
 	_kick(idx, Vector2(aim_x, gz), sp, 2.0 + d * 0.02)
@@ -1146,7 +1146,7 @@ func _physics(dt: float) -> void:
 	if by < BALL_R:
 		by = BALL_R
 		bvy = -bvy * 0.42 if absf(bvy) > 1.2 else 0.0
-	var fr := exp(-0.85 * dt)
+	var fr := exp(-0.12 * dt)
 	bvx *= fr
 	bvz *= fr
 	if absf(bvx) < 0.06:
@@ -1222,7 +1222,7 @@ func _keeper_save() -> void:
 		if lateral > reach_speed * tgoal + 1.0:
 			continue
 		var diff := lateral / GOAL_HALF
-		var p_save := 0.96 - 0.45 * diff
+		var p_save := 0.62 - 0.32 * diff
 		if proj_y > 1.7:
 			p_save -= 0.15
 		if randf() >= p_save:
