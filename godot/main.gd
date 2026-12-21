@@ -466,6 +466,43 @@ func _build_hud() -> void:
 	hud.set_script(HudScript)
 	layer.add_child(hud)
 	hud.game = game
+	_add_career_entry()
+
+
+## The way into the league from the match screen: a button in the top-left corner, and a full-screen
+## career panel on top of the 3D view. The panel owns its own save file, so a career survives a restart.
+func _add_career_entry() -> void:
+	var b := Button.new()
+	b.name = "CareerButton"
+	b.text = "الدوري"
+	b.custom_minimum_size = Vector2(132, 52)
+	b.position = Vector2(24, 20)
+	b.add_theme_font_size_override("font_size", 20)
+	hud.add_child(b)
+	b.pressed.connect(_open_career)
+
+
+func _open_career() -> void:
+	if get_node_or_null("CareerScreen") != null:
+		return
+	var screen: Control = load("res://career_ui.gd").new()
+	screen.name = "CareerScreen"
+	add_child(screen)
+	var back := Button.new()
+	back.name = "CareerBack"
+	back.text = "رجوع للماتش"
+	back.custom_minimum_size = Vector2(180, 56)
+	back.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	back.position = Vector2(24, -80)
+	back.add_theme_font_size_override("font_size", 18)
+	back.pressed.connect(_close_career)
+	screen.add_child(back)
+
+
+func _close_career() -> void:
+	var screen := get_node_or_null("CareerScreen")
+	if screen != null:
+		screen.queue_free()
 
 
 func _process(delta: float) -> void:
