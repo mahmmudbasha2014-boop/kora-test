@@ -100,6 +100,8 @@ var last_touch := -1
 var lock_t := 0.0
 ## Who has already had their one chance to block the current kick.
 var block_tried := {}
+## The keeper gets one save roll per kick, not one per frame.
+var keeper_tried := false
 var phase := "kickoff"
 var dead_t := 0.0
 var dead_spot := Vector2.ZERO
@@ -433,6 +435,7 @@ func _kick(from_i: int, to: Vector2, speed: float, loft: float) -> void:
 	last_touch = from_i
 	lock_t = now + 0.10
 	block_tried.clear()
+	keeper_tried = false
 
 
 func shoot(idx: int, power: float = 1.0) -> void:
@@ -1203,6 +1206,8 @@ func _blocks(dt: float) -> void:
 func _keeper_save() -> void:
 	if owner >= 0 or last_touch < 0:
 		return
+	if keeper_tried:
+		return
 	var sp := sqrt(bvx * bvx + bvz * bvz)
 	if sp < 9.0:
 		return
@@ -1228,7 +1233,7 @@ func _keeper_save() -> void:
 		if lateral > reach_speed * tgoal + 1.0:
 			continue
 		var diff := lateral / GOAL_HALF
-		var p_save := 0.62 - 0.32 * diff
+		var p_save := 0.78 - 0.30 * diff
 		if proj_y > 1.7:
 			p_save -= 0.15
 		if randf() >= p_save:
@@ -1236,6 +1241,7 @@ func _keeper_save() -> void:
 		var real_shot: bool = pend_shot_team >= 0 and pend_shot_team != t and now - pend_shot_t < 6.0
 		if not real_shot:
 			continue
+		keeper_tried = true
 		on_target[pend_shot_team] += 1
 		pend_shot_team = -1
 		events.append("save")
