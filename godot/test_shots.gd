@@ -26,6 +26,12 @@ func _init() -> void:
 			print("SUMMARY harness_error=1 (no player on team A)")
 			quit(2)
 			return
+		// A fresh match starts on a kickoff, and the restart overwrites the ball. Wait for open play,
+		// otherwise every "shot" is a kickoff, which is exactly what the first version of this test did.
+		var guard := 0
+		while g.phase != "play" and guard < 1200:
+			g.step(1.0 / 60.0)
+			guard += 1
 		var p = g.ps[idx]
 		p.x = randf_range(-9.0, 9.0)
 		p.z = g.goal_z(p.team) - g._dir(p.team) * randf_range(12.0, 20.0)
@@ -39,7 +45,7 @@ func _init() -> void:
 		var t := 0.0
 		var close := 999.0
 		if i == 0:
-			print("trace: start bz=%.2f bvz=%.2f goal_z=%.2f player_z=%.2f owner=%d" % [g.bz, g.bvz, g.goal_z(p.team), p.z, g.owner])
+			print("trace: phase=%s start bz=%.2f bvz=%.2f goal_z=%.2f player_z=%.2f owner=%d" % [g.phase, g.bz, g.bvz, g.goal_z(p.team), p.z, g.owner])
 		while t < 4.0:
 			g.step(1.0 / 60.0)
 			t += 1.0 / 60.0
