@@ -38,10 +38,14 @@ func _init() -> void:
 			on += 1
 		var t := 0.0
 		var close := 999.0
+		if i == 0:
+			print("trace: start bz=%.2f bvz=%.2f goal_z=%.2f player_z=%.2f owner=%d" % [g.bz, g.bvz, g.goal_z(p.team), p.z, g.owner])
 		while t < 4.0:
 			g.step(1.0 / 60.0)
 			t += 1.0 / 60.0
 			close = minf(close, absf(g.bz - g.goal_z(p.team)))
+			if i == 0 and int(t * 60.0) % 12 == 0:
+				print("  trace t=%.2f bz=%.2f bx=%.2f by=%.2f bvz=%.2f owner=%d phase=%s" % [t, g.bz, g.bx, g.by, g.bvz, g.owner, g.phase])
 			if g.score_a + g.score_b > before:
 				break
 		for e in g.events:
