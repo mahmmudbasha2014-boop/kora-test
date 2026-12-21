@@ -35,5 +35,8 @@ fi
 [ -f android/build/build.gradle ] || { echo "the android build template is still missing"; ls -la android android/build 2>/dev/null; exit 1; }
 printf '%s' "$(cat "$TPL/version.txt" 2>/dev/null | tr -d '\n')" > android/.build_version
 echo "android template: $(ls android/build | tr '\n' ' ')"
+# Only this CI build runs the clock 20x, so a whole 90-minute match fits in one job.
+printf '{"sim_speed": 20}' > ci_config.json
 timeout 1500 "$GODOT" --headless --path . --export-debug "Android" build/goal-ci.apk 2>&1 | grep -viE '^\[|first_scan|update_scripts|reimport|ADDING' | tail -20
+rm -f ci_config.json
 ls -l build/goal-ci.apk

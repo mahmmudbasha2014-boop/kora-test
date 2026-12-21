@@ -36,6 +36,7 @@ var frames_max := 1200
 var skip_steps := 0
 var frame_i := 0
 var cam_look := Vector3.ZERO
+var _log_t := 0.0
 
 
 func _ready() -> void:
@@ -43,6 +44,12 @@ func _ready() -> void:
 	shots_dir = OS.get_environment("GOAL_SHOTS_DIR")
 	frame_mode = OS.get_environment("GOAL_FRAMES") == "1"
 	sim_speed = int(OS.get_environment("GOAL_SIM_SPEED"))
+	# A CI build carries ci_config.json so one run can play a whole 90-minute match in minutes.
+	# Production exports have no such file, so the match stays real time on the phone.
+	if FileAccess.file_exists("res://ci_config.json"):
+		var cfg = JSON.parse_string(FileAccess.get_file_as_string("res://ci_config.json"))
+		if cfg is Dictionary and int(cfg.get("sim_speed", 1)) > sim_speed:
+			sim_speed = int(cfg["sim_speed"])
 	if sim_speed < 1:
 		sim_speed = 1
 	frames_max = int(OS.get_environment("GOAL_FRAMES_MAX"))
@@ -521,6 +528,10 @@ func _process(delta: float) -> void:
 		hud.refresh()
 	_capture(delta)
 
+	_log_t += delta
+	if _log_t >= 1.0:
+		_log_t = 0.0
+		print("GOALSTATE clock=%.1f a=%d b=%d half=%d finished=%s" % [game.clock, game.score_a, game.score_b, game.half, str(game.finished)])
 
 func _say(text: String, seconds := 2.6) -> void:
 	commentary = text

@@ -49,4 +49,6 @@ jobs:
             godot/result.txt
             godot/*.png
             godot/fullmatch.mp4
+            godot/logcat.txt
+            godot/states.txt
             godot/build/goal-ci.apk
