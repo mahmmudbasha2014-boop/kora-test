@@ -43,10 +43,11 @@ LW=$H; LH=$W
 note "screen portrait ${W}x${H} -> landscape ${LW}x${LH} (source: adb shell wm size)"
 
 # the joystick sits bottom-start (150dp), shoot bottom-end, pass left of it: drive them as fractions
-JX=$((LW*9/100)); JY=$((LH*86/100))
-SX=$((LW*92/100)); SY=$((LH*84/100))
-PX=$((LW*76/100)); PY=$((LH*84/100))
-note "joystick ($JX,$JY) shoot ($SX,$SY) pass ($PX,$PY) (source: dp offsets in MainActivity)"
+# the hud prints its own control positions in a 1280x720 viewport; scale them to the real screen
+JX=$((LW*142/1280)); JY=$((LH*578/720))
+SX=$((LW*1186/1280)); SY=$((LH*626/720))
+PX=$((LW*1045/1280)); PY=$((LH*553/720))
+note "joystick ($JX,$JY) shoot ($SX,$SY) pass ($PX,$PY) (source: the hud's own line, joy=(141.6,578.4) shoot=(1114,554)+144 pass=(981.5,489.2)+126.7, scaled from 1280x720)"
 
 adb shell screenrecord --time-limit 205 --bit-rate 3000000 --size 720x1280 /sdcard/fullmatch.mp4 &
 REC=$!
