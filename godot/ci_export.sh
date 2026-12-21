@@ -37,6 +37,13 @@ printf '%s' "$(cat "$TPL/version.txt" 2>/dev/null | tr -d '\n')" > android/.buil
 echo "android template: $(ls android/build | tr '\n' ' ')"
 # Only this CI build runs the clock 20x, so a whole 90-minute match fits in one job.
 printf '{"sim_speed": 20}' > ci_config.json
+# The emulator's Vulkan swapchain presents incompletely ("Couldn't present to Vulkan queue, VkResult 5")
+# and the frame loop stalls at a fraction of a frame per second. The CI build uses the GL compatibility
+# renderer so the match is actually drawn; production exports keep the mobile (Vulkan) renderer.
+cp project.godot project.godot.ci-bak
+sed -i 's|^renderer/rendering_method="mobile"|renderer/rendering_method="gl_compatibility"|; s|^renderer/rendering_method.mobile="mobile"|renderer/rendering_method.mobile="gl_compatibility"|' project.godot
+grep -n "rendering_method" project.godot
 timeout 1500 "$GODOT" --headless --path . --export-debug "Android" build/goal-ci.apk 2>&1 | grep -viE '^\[|first_scan|update_scripts|reimport|ADDING' | tail -20
 rm -f ci_config.json
+if [ -f project.godot.ci-bak ]; then mv project.godot.ci-bak project.godot; fi
 ls -l build/goal-ci.apk
