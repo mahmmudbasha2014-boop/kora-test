@@ -37,6 +37,9 @@ printf '%s' "$(cat "$TPL/version.txt" 2>/dev/null | tr -d '\n')" > android/.buil
 echo "android template: $(ls android/build | tr '\n' ' ')"
 # Only this CI build runs the clock 20x, so a whole 90-minute match fits in one job.
 printf '{"sim_speed": 20}' > ci_config.json
+# The file alone is not enough (res:// only sees packed resources), so the same value goes in as a
+# project setting, which the exported build does read.
+grep -q '^\[goal\]' project.godot || printf '\n[goal]\nci_sim_speed=20\n' >> project.godot
 # The emulator's Vulkan swapchain presents incompletely ("Couldn't present to Vulkan queue, VkResult 5")
 # and the frame loop stalls at a fraction of a frame per second. The CI build uses the GL compatibility
 # renderer so the match is actually drawn; production exports keep the mobile (Vulkan) renderer.

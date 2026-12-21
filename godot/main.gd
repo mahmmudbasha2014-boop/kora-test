@@ -50,6 +50,11 @@ func _ready() -> void:
 		var cfg = JSON.parse_string(FileAccess.get_file_as_string("res://ci_config.json"))
 		if cfg is Dictionary and int(cfg.get("sim_speed", 1)) > sim_speed:
 			sim_speed = int(cfg["sim_speed"])
+	# A project setting beats the config file: res:// only sees packed files, so a plain .json dropped
+	# into the export was not visible and the clock stayed real time.
+	var ci_speed := int(ProjectSettings.get_setting("goal/ci_sim_speed", 1))
+	if ci_speed > sim_speed:
+		sim_speed = ci_speed
 	if sim_speed < 1:
 		sim_speed = 1
 	frames_max = int(OS.get_environment("GOAL_FRAMES_MAX"))

@@ -49,7 +49,7 @@ SX=$((LW*1186/1280)); SY=$((LH*626/720))
 PX=$((LW*1045/1280)); PY=$((LH*553/720))
 note "joystick ($JX,$JY) shoot ($SX,$SY) pass ($PX,$PY) (source: the hud's own line, scaled from 1280x720)"
 
-adb shell screenrecord --time-limit $((PLAY+20)) --bit-rate 3000000 /sdcard/fullmatch.mp4 &
+adb shell screenrecord --time-limit $((PLAY+20)) --bit-rate 3000000 /sdcard/fullmatch.mp4 > record.log 2>&1 &
 REC=$!
 sleep 2
 
@@ -77,7 +77,7 @@ done
 
 wait $REC 2>/dev/null || true
 adb pull /sdcard/fullmatch.mp4 fullmatch.mp4 >/dev/null 2>&1 || true
-VB=$(wc -c < fullmatch.mp4 2>/dev/null | tr -dc '0-9'); note "video [fullmatch.mp4] ${VB:-0} bytes (source: adb pull /sdcard/fullmatch.mp4)"
+VB=$(wc -c < fullmatch.mp4 2>/dev/null | tr -dc '0-9'); note "video [fullmatch.mp4] ${VB:-0} bytes (source: adb pull /sdcard/fullmatch.mp4)"; note "screenrecord said: $(tail -3 record.log 2>/dev/null | tr '\n' ' ')"
 
 alive && pass 3 "the app is still running after ${PLAY} s of play" || bad 3 "the app died during the match"
 CRASH=$(adb logcat -d -s AndroidRuntime:E 2>/dev/null | grep -c "FATAL EXCEPTION")
