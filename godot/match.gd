@@ -98,6 +98,8 @@ var in_z := 0.0
 var owner := -1
 var last_touch := -1
 var lock_t := 0.0
+## Who has already had their one chance to block the current kick.
+var block_tried := {}
 var phase := "kickoff"
 var dead_t := 0.0
 var dead_spot := Vector2.ZERO
@@ -430,6 +432,7 @@ func _kick(from_i: int, to: Vector2, speed: float, loft: float) -> void:
 	owner = -1
 	last_touch = from_i
 	lock_t = now + 0.10
+	block_tried.clear()
 
 
 func shoot(idx: int, power: float = 1.0) -> void:
@@ -1175,7 +1178,10 @@ func _blocks(dt: float) -> void:
 		var facing := 0.0
 		if speed > 0.1:
 			facing = (bvx * (bx - q.x) + bvz * (bz - q.z)) / (speed * maxf(d, 0.01))
-		if facing > 0.35 and randf() < 0.10:
+		if facing <= 0.35 or block_tried.has(i):
+			continue
+		block_tried[i] = true
+		if randf() < 0.22:
 			var nx := (bx - q.x) / maxf(d, 0.01)
 			var nz := (bz - q.z) / maxf(d, 0.01)
 			var dot := bvx * nx + bvz * nz
