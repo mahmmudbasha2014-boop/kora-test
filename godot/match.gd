@@ -887,15 +887,18 @@ func _ai_carrier(dt: float) -> void:
 		p.tz = clampf(tgt0.y, -HALF_L + 1.2, HALF_L - 1.2)
 		return
 	var shoot_score := 0.0
-	if dgoal < 17.0 and absf(p.x) < 13.0:
-		shoot_score = 1.0 - dgoal / 24.0
+	# A shot from 17 m used to be worth 0.29 and the gate asked for 0.62, so the AI only shot inside
+	# about 9 m of the goal: a whole match produced one or two shots and 0.67 goals (three-match run,
+	# 22 Dec). The range is the range a player actually shoots from.
+	if dgoal < 22.0 and absf(p.x) < 15.0:
+		shoot_score = 1.0 - dgoal / 26.0
 		if press < 2.4:
 			shoot_score += 0.10
 	if randf() > 0.09:
 		shoot_score = 0.0
 	if now < team_shot_cool[p.team]:
 		shoot_score = 0.0
-	if shoot_score > 0.62:
+	if shoot_score > 0.35:
 		shoot(i, clampf(0.75 + (24.0 - dgoal) / 24.0 * 0.5, 0.7, 1.25))
 		team_shot_cool[p.team] = now + 6.0
 		p.cool = 1.6
