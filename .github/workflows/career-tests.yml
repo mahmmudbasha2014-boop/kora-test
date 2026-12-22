@@ -33,5 +33,10 @@ jobs:
           if grep -q "SCRIPT ERROR\|Parse Error" /tmp/shots.log; then echo "SHOTS FAILED TO RUN"; exit 1; fi
           if ! grep -q "shots=" /tmp/shots.log; then echo "SHOTS PRINTED NO RESULT"; exit 1; fi
           if [ "$shots_exit" != "0" ]; then echo "SHOTS EXIT $shots_exit"; exit 1; fi
+          echo "== goals per match, three full matches on AI"
+          if timeout 400 "$GODOT" --headless --path . --script res://test_goals.gd > /tmp/goals.log 2>&1; then goals_exit=0; else goals_exit=$?; fi
+          cat /tmp/goals.log || true
+          if grep -q "SCRIPT ERROR\|Parse Error" /tmp/goals.log; then echo "GOALS FAILED TO RUN"; exit 1; fi
+          if ! grep -q "GOALS total=" /tmp/goals.log; then echo "GOALS PRINTED NO RESULT"; exit 1; fi
           echo "== the way into the league from the match screen"
           timeout 240 "$GODOT" --headless --path . --script res://test_career_entry.gd 2>&1 | tail -60
