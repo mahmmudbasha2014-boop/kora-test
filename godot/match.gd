@@ -1236,12 +1236,14 @@ func _keeper_save() -> void:
 		var p_save := 0.78 - 0.30 * diff
 		if proj_y > 1.7:
 			p_save -= 0.15
-		if randf() >= p_save:
-			continue
 		var real_shot: bool = pend_shot_team >= 0 and pend_shot_team != t and now - pend_shot_t < 6.0
 		if not real_shot:
 			continue
+		# one roll per shot, and the keeper gets it once: a failed roll means he is beaten,
+		# not that he tries again on the next frame until he wins (that saved every shot)
 		keeper_tried = true
+		if randf() >= p_save:
+			continue
 		on_target[pend_shot_team] += 1
 		pend_shot_team = -1
 		events.append("save")
