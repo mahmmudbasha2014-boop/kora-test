@@ -28,6 +28,10 @@ jobs:
           echo "== the career screen"
           "$GODOT" --headless --path . --script res://test_career_ui.gd 2>&1 | tail -30
           echo "== fifty shots at goal"
-          timeout 300 "$GODOT" --headless --path . --script res://test_shots.gd 2>&1 | tail -10
+          timeout 300 "$GODOT" --headless --path . --script res://test_shots.gd > /tmp/shots.log 2>&1; shots_exit=$?
+          tail -30 /tmp/shots.log
+          if grep -q "SCRIPT ERROR\|Parse Error" /tmp/shots.log; then echo "SHOTS FAILED TO RUN"; exit 1; fi
+          if ! grep -q "shots=" /tmp/shots.log; then echo "SHOTS PRINTED NO RESULT"; exit 1; fi
+          if [ "$shots_exit" != "0" ]; then echo "SHOTS EXIT $shots_exit"; exit 1; fi
           echo "== the way into the league from the match screen"
           timeout 240 "$GODOT" --headless --path . --script res://test_career_entry.gd 2>&1 | tail -60

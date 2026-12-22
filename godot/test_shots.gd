@@ -39,7 +39,7 @@ func _init() -> void:
 		g.bz = p.z
 		g.owner = idx
 		var before: int = g.score_a + g.score_b
-		var ev_before := g.events.size()
+		var ev_before: int = g.events.size()
 		g.shoot(idx, 1.0)
 		if i < 3:
 			print("  shot %d: player=(%.1f,%.1f) goal_z=%.1f bv=(%.1f,%.1f) by=%.2f" % [i, p.x, p.z, g.goal_z(p.team), g.bvx, g.bvz, g.by])
