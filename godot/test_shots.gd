@@ -39,7 +39,10 @@ func _init() -> void:
 		g.bz = p.z
 		g.owner = idx
 		var before: int = g.score_a + g.score_b
+		var ev_before := g.events.size()
 		g.shoot(idx, 1.0)
+		if i < 3:
+			print("  shot %d: player=(%.1f,%.1f) goal_z=%.1f bv=(%.1f,%.1f) by=%.2f" % [i, p.x, p.z, g.goal_z(p.team), g.bvx, g.bvz, g.by])
 		if g.pend_shot_on:
 			on += 1
 		var t := 0.0
@@ -54,6 +57,11 @@ func _init() -> void:
 				print("  trace t=%.2f bz=%.2f bx=%.2f by=%.2f bvz=%.2f owner=%d phase=%s" % [t, g.bz, g.bx, g.by, g.bvz, g.owner, g.phase])
 			if g.score_a + g.score_b > before:
 				break
+		if i < 3:
+			var tail := []
+			for k in range(ev_before, g.events.size()):
+				tail.append(String(g.events[k]))
+			print("    end=(%.1f,%.1f,%.2f) phase=%s events=%s" % [g.bx, g.bz, g.by, g.phase, str(tail)])
 		for e in g.events:
 			tally.call(String(e))
 		if g.score_a + g.score_b > before:
