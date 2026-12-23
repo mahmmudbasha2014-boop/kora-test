@@ -123,3 +123,7 @@ if [ "${VB:-0}" -gt 300000 ]; then pass 8 "the match was recorded: $VB bytes of 
 adb exec-out screencap -p > 02-final.png
 summary
 cat result.txt
+# A check that fails must fail the run. The five runs of 21 Dec all reported success while CHECK 2
+# ("the screen never changes") and CHECK 5 ("the clock did not reach full time") had failed inside
+# result.txt, so a green run said nothing about whether the game was drawn or played to full time.
+[ "$APP_FAIL" -eq 0 ] || exit 1
