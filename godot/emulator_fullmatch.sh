@@ -30,13 +30,25 @@ alive && pass 1 "the app is running after launch" || bad 1 "the app is not runni
 adb exec-out screencap -p > 01-kickoff.png
 
 # The hud is drawn with _draw, so uiautomator sees no text at all: the screen itself is the evidence.
-# Two frames a few seconds apart must differ, or nothing is being drawn.
-sleep 3
+# A single pair of frames is not enough: during a stoppage the pitch barely moves and two frames three
+# seconds apart can be identical on a screen that is drawing perfectly (run 51324512302 failed here
+# while the match was played to full time). Five samples over twenty seconds: any difference is proof.
+sleep 5
 adb exec-out screencap -p > 01b-kickoff.png
-M1=$(md5sum 01-kickoff.png | cut -d' ' -f1); M2=$(md5sum 01b-kickoff.png | cut -d' ' -f1)
+sleep 5
+adb exec-out screencap -p > 01c-kickoff.png
+sleep 5
+adb exec-out screencap -p > 01d-kickoff.png
+sleep 5
+adb exec-out screencap -p > 01e-kickoff.png
 S1=$(wc -c < 01-kickoff.png)
-note "kickoff frames: $S1 bytes, md5 $M1 / $M2 (source: adb exec-out screencap)"
-if [ "$M1" != "$M2" ]; then pass 2 "the screen is being drawn (two frames 3 s apart differ)"; else bad 2 "the screen never changes: both frames are identical ($S1 bytes), so nothing is drawn"; fi
+UNIQ=$(md5sum 01-kickoff.png 01b-kickoff.png 01c-kickoff.png 01d-kickoff.png 01e-kickoff.png | cut -d' ' -f1 | sort -u | wc -l)
+note "kickoff frames: $S1 bytes, $UNIQ different frames out of 5 (source: adb exec-out screencap)"
+if [ "$UNIQ" -gt 1 ]; then
+  pass 2 "the screen is being drawn ($UNIQ different frames out of 5 over 20 s)"
+else
+  bad 2 "the screen never changes: five frames over 20 s are identical ($S1 bytes, source: adb exec-out screencap)"
+fi
 
 SIZE=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: //p' | tail -1)
 W=${SIZE%x*}; H=${SIZE#*x}
