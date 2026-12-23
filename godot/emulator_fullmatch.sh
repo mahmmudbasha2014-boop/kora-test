@@ -111,10 +111,15 @@ note "last state  [$LAST] (source: logcat GOALSTATE)"
 CLOCK=$(echo "$LAST" | sed -n 's/.*clock=\([0-9.]*\).*/\1/p')
 SCORE=$(echo "$LAST" | sed -n 's/.*a=\([0-9]*\) b=\([0-9]*\).*/\1-\2/p')
 FIN=$(echo "$LAST" | sed -n 's/.*finished=\([a-z]*\).*/\1/p')
-if [ -n "$CLOCK" ] && awk "BEGIN{exit !($CLOCK >= 5300)}"; then
-  pass 5 "the clock reached full time: ${CLOCK} s of match (source: logcat GOALSTATE)"
+# The clock in GOALSTATE counts the half being played and restarts at 0 for the second half, so the
+# match time is the second half plus the first. Comparing the raw number to 5300 failed a full match:
+# run 51318946532 finished with clock=2728.8 half=2, which is 45 + 45.5 minutes of football.
+HALF=$(echo "$LAST" | sed -n 's/.*half=\([0-9]*\).*/\1/p')
+TOTAL=$(awk "BEGIN{printf \"%.1f\", ${CLOCK:-0} + (${HALF:-1} >= 2 ? 2700 : 0)}")
+if [ -n "$CLOCK" ] && awk "BEGIN{exit !($TOTAL >= 5300)}"; then
+  pass 5 "the clock reached full time: ${TOTAL} s of match (half ${HALF}, clock ${CLOCK} s in this half, source: logcat GOALSTATE)"
 else
-  bad 5 "the clock did not reach full time: ${CLOCK:-<none>} s (source: logcat GOALSTATE)"
+  bad 5 "the clock did not reach full time: ${TOTAL:-<none>} s of match (half ${HALF:-<none>}, clock ${CLOCK:-<none>} s in this half, source: logcat GOALSTATE)"
 fi
 if [ "$FIN" = "true" ]; then pass 6 "the game says the match is finished (finished=true)"; else bad 6 "the match never finished: finished=${FIN:-<none>}"; fi
 if [ -n "$SCORE" ]; then pass 7 "a final score was produced: $SCORE (source: logcat GOALSTATE)"; else bad 7 "no score in the state lines"; fi
