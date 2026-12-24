@@ -21,6 +21,10 @@ alive() { adb shell pidof $PKG 2>/dev/null | tr -d '\r' | grep -q . ; }
 [ -s "$APK" ] || { echo "HARNESS_ERROR: no apk at $APK" >> result.txt; HARNESS_ERROR=1; summary; exit 2; }
 note "apk [$APK] $(wc -c < "$APK") bytes (source: the built file)"
 adb shell settings put global window_animation_scale 0 >/dev/null 2>&1
+# The recording is for a person: the phone's status bar (clock, battery, notifications) has no place over
+# the match. Immersive mode hides it for every app until it is switched off.
+adb shell settings put global policy_control immersive.full=* >/dev/null 2>&1
+adb shell settings put secure immersive_mode_confirmations confirmed >/dev/null 2>&1
 adb shell pm disable-user --user 0 com.google.android.googlequicksearchbox >/dev/null 2>&1
 adb install -r "$APK" >> result.txt 2>&1
 adb logcat -c >/dev/null 2>&1
