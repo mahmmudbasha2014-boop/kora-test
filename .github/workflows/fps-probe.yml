@@ -1,0 +1,35 @@
+name: fps-probe
+# How fast does the game actually draw on the emulator? Twenty screenshots over ten seconds, counted for
+# distinct pictures: that is the rate a recording can honestly carry, and the number decides whether a video
+# of this emulator is worth sending to a person at all.
+on: [workflow_dispatch]
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: probe
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          profile: pixel_6
+          arch: x86_64
+          target: google_apis
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            curl -sL -o /tmp/goal.apk https://github.com/mahmmudbasha2014-boop/apps-releases/releases/download/kora-0.3/kora-0.3.apk
+            ls -l /tmp/goal.apk
+            adb install -r /tmp/goal.apk
+            adb shell settings put global policy_control immersive.full=*
+            adb shell monkey -p app.mahmoud.goal -c android.intent.category.LAUNCHER 1 >/dev/null 2>&1 || true
+            sleep 20
+            echo "--- sampling the screen"
+            n=0
+            for i in $(seq 20); do adb exec-out screencap -p | md5sum | cut -c1-10 >> /tmp/frames.txt; sleep 0.5; done
+            echo "distinct pictures over 10 s: $(sort -u /tmp/frames.txt | wc -l) of 20"
+            echo "frames: $(sort -u /tmp/frames.txt | tr '\n' ' ')"
